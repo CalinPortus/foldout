@@ -1,0 +1,17 @@
+name = "foldout-extract"
+version = "0.1.0"
+license = "Apache-2.0"
+defaultTargets = ["foldout-extract"]
+testDriver = "Tests"
+
+[[lean_lib]]
+name = "FoldoutExtract"
+
+[[lean_exe]]
+name = "foldout-extract"
+root = "FoldoutExtract.Main"
+supportInterpreter = true
+
+# Checks that run at compile time. No Mathlib needed.
+[[lean_lib]]
+name = "Tests"

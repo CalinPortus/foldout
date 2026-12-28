@@ -1,0 +1,15 @@
+[package]
+name = "foldout-viewer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+eframe.workspace = true
+png.workspace = true
+rfd.workspace = true
+# `serialize`: a database read from memory.
+rusqlite = { workspace = true, features = ["serialize"] }
+serde_json.workspace = true
+# Display language of the system. Already in the dependency tree of eframe.
+sys-locale = "0.3"

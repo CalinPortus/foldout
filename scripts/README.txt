@@ -1,0 +1,38 @@
+foldout, proof of concept
+=========================
+
+Start
+  1. Copy this whole folder to the Windows disk (for instance in Documents).
+  2. Double-click foldout-viewer.exe.
+  3. Pick a proof in the list.
+
+Find your way
+  - Click a step: its statement shows on the right.
+  - Click the + of a step: show what it uses.
+  - Click a blue name in a reading: open its entry.
+    The names of the Lean library open too: they are underlined when the mouse is over them.
+  - Leave the mouse on a sign (‖, ∑, μHE[) or on a name: a tooltip says what it stands for.
+    In the reading, in the Lean statement and in the body of a definition.
+    The comment is the one of the library.
+    A few signs (⊆, ∉, ⊔) have an explanation written for foldout.
+    On the name of a condition, such as hu, the tooltip says what it is for.
+    No tooltip on:
+      a sign that has several meanings in the same entry (often ↑);
+      the signs of the language itself (→, ∀, ↦);
+      a variable, such as x;
+      the Lean source section.
+  - Copy entry button, top right: choose the sections and the level of detail,
+    then copy as Markdown (plain text that keeps its titles and its lists)
+    and paste in a message or a note.
+  - Backbone tab: the theorems alone, the largest parts first.
+      If A, then B: the theorems that link named statements, without variables.
+      Bricks: the theorems that rest only on definitions and their conditions.
+      Rests on: set a maximum, for the steps that need little reading.
+  - Wheel: zoom. Drag: move. Ctrl+F: search.
+  - Change the language: list at the top right.
+
+Content
+  - foldout-viewer.exe  the program, without installation or connection.
+  - samples             the six sample proofs.
+  - tools               foldout.exe, the command-line tool that makes the .db files.
+  - licences            licence of foldout and of the parts it reuses.

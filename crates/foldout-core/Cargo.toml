@@ -1,0 +1,16 @@
+[package]
+name = "foldout-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+flate2.workspace = true
+petgraph.workspace = true
+rusqlite.workspace = true
+rustworkx-core.workspace = true
+serde.workspace = true
+# raw_value: keep the statement tree byte for byte.
+# unbounded_depth: a statement can nest deeper than the default 128 levels.
+serde_json = { workspace = true, features = ["raw_value", "unbounded_depth"] }

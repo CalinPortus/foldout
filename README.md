@@ -1,0 +1,195 @@
+# foldout
+
+Explorer for giant Lean proofs: navigable graph, progressive unfolding, statements read in plain language.
+
+Status: proof of concept.
+
+| Read | To learn |
+|---|---|
+| [How it works](docs/architecture.md) | from the Lean proof to the sheet: compile, database, requests |
+| [Blind tests](docs/research/blind-tests.md) | what the sheets alone tell about abc, Beal and Riemann |
+| [File formats](docs/format.md) | `graph.jsonl` and `atlas.db` |
+
+## Problem
+
+- The AI-generated proofs of December 2026 are checked by Lean, but nobody reads them.
+- Lean guarantees the proof, not the meaning of the statement.
+- A line-by-line translation is exact but unreadable: 250,000 pages for Riemann (Alpöge).
+
+| Proof | Lean lines |
+|---|---|
+| Riemann, Alpöge + Claude | ~17 M |
+| 41 statements, Alpöge (abc included) | 14.6 M |
+| Resolution of singularities, anonymous | 4.5 M |
+| Extended Riemann, OpenAI | ~200 k (1,081 modules) |
+| Beal + Fermat, OpenAI | 176 k |
+| abc, OpenAI | ~105 k (508 modules, shared modules included) |
+
+- abc measured on 2026-12-26: import closure of `OAI.NumberTheory.ABC.Main` in `openai/math`.
+
+## Proposal
+
+- Input: a compiled Lean proof.
+- Output: one `atlas.db` file (SQLite) per proof.
+- Viewer: opens an `atlas.db`, unfolds the proof node by node, orders by structural importance.
+- Never read everything: only the path you open.
+
+## Try it on Windows
+
+1. Build the `dist/` folder: see Build.
+2. Copy it to the Windows disk.
+3. Double-click `foldout-viewer.exe`.
+4. Pick a sample.
+
+No Lean, no installation, no network.
+
+## Samples
+
+| Sample | Origin | Statement |
+|---|---|---|
+| Infinitely many primes | Mathlib | for any whole number, some prime is at least as large |
+| Seven colours for the plane | `openai/math` | seven colours suffice for the plane, two points at distance 1 never sharing a colour |
+| Nine points on a circle | `openai/math` | nine points of a circle whose copies can be kept from having a single colour, in any dimension |
+| Covering a tetrahedron with cylinders | `openai/math` | a covering whose bases have a total area below half the smallest shadow |
+| The abc conjecture, OpenAI proof | `openai/math` | the abc conjecture, for all exponents above 1 |
+| Beal's conjecture, OpenAI proof | `openai/math` | two powers that add up to a third, exponents at least 3: the three bases share a prime factor |
+
+- Mathlib and `openai/math` are under Apache-2.0.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    P[Lean proof + Mathlib] --> X[Extractor<br/>Lean metaprogram]
+    X --> J[(graph.jsonl)]
+    J --> I[foldout import<br/>Rust]
+    I --> D[(atlas.db<br/>SQLite)]
+    D --> V[foldout-viewer<br/>Rust, egui]
+```
+
+| Folder | Role |
+|---|---|
+| `extractor/` | Lean metaprogram, writes `graph.jsonl` |
+| `crates/foldout-core` | import: folding, metrics, readings |
+| `crates/foldout-cli` | `foldout` command: `import`, `stats`, `show` |
+| `crates/foldout-viewer` | desktop viewer |
+| `docs/architecture.md` | how the parts work together |
+| `docs/format.md` | both file formats |
+| `docs/research/` | blind tests: one page per test, and a summary |
+
+- Two separate tools: extraction needs the Lean toolchain, reading does not.
+- The extractor is the only part not in Rust: only the compiled environment knows the real dependencies.
+- The `.db` file is the exchange format.
+- No container, no server.
+
+## Build
+
+Windows folder, from Linux:
+
+```sh
+rustup target add x86_64-pc-windows-gnu
+scripts/dist.sh
+```
+
+- Needs the mingw-w64 tools (`x86_64-w64-mingw32-gcc`, `x86_64-w64-mingw32-windres`).
+- Writes `dist/`: programs, sample atlases, licences.
+- `OPENAI_MATH` and `MATHLIB`: folders of the Lean sources, optional. Without them, the atlases hold no source text.
+
+Atlas from a proof:
+
+```sh
+foldout import graph.jsonl.gz -o atlas.db --src path/to/lean/sources \
+    --title "My proof" --title "fr=Ma preuve" --about "What the proof shows."
+```
+
+- Extraction: see `extractor/README.md`.
+
+## Analyses
+
+| Query | Reveals |
+|---|---|
+| dominator tree of the main theorem | mandatory steps: the skeleton |
+| theorems by number of steps of their own | the backbone: the main parts, largest first |
+| theorem without a variable, whose conclusion and at least one hypothesis are named statements | "if A, then B": how the main parts follow one another |
+| theorem that rests only on definitions and their conditions | bricks: the base of the others |
+| high betweenness | key steps: the crossroads of the proof |
+| project definitions by number of users | the notions the proof relies on most |
+| local theorem whose statement exists in the library | noise, to fold |
+| same statement hash in several proofs | candidate for Mathlib |
+
+- Library declarations are leaves, folded by default.
+- Backbone: the conditions of a structure are not counted as theorems. They are part of its definition.
+- Bricks: directly or through a definition. A proved instance counts as a theorem.
+- Hash limit: two equivalent statements written differently do not match.
+- Lean's own expression hash has 32 bits: too short for Mathlib. foldout computes 64 bits and confirms every match.
+
+## Readings
+
+- A reading puts a statement into French or English with fixed rules, offline.
+- Only the logical structure and the variables are put into words. Formulas stay in Lean notation.
+- The Lean statement is the reference.
+- A name in a reading opens its declaration. Two possible declarations, or a name written before `:=`: no link.
+- Statements first: short, named, and the weak link of the verification.
+
+| Lean element | Automatic reading | State |
+|---|---|---|
+| arguments, hypotheses, conclusion | fixed rules | done |
+| `obtain`, `use`, `rw` | with the proof state; the reason of a choice stays out of reach | later |
+| `simp`, `aesop` | `simp?`, `aesop?`: list of lemmas | later |
+| `ring` | normal forms through `ring_nf` | later |
+| `linarith` | coefficients through `linear_combination` | later |
+| `omega` | unreadable internal certificate | no |
+
+## Milestones
+
+| Milestone | Target | Size | State |
+|---|---|---|---|
+| 0 | four small samples | under 3 k lines each | done |
+| 1 | abc, OpenAI | ~105 k | opens: 9,833 steps |
+| 2 | extended Riemann, OpenAI | ~200 k | extracted: 16,465 steps, not in the samples |
+| 3 | Riemann, Alpöge | ~17 M | load |
+
+## Prior work
+
+| Tool | Gap |
+|---|---|
+| Riemann Proof Atlas (arXiv 2612.08225) | split by file for human review; no queryable base, no unfolding |
+| doc-gen4 | documents a library, does not follow a proof |
+| leanblueprint (Massot) | written by hand, before the proof |
+| LeanDojo | extraction to train models, not to read |
+| Verbose Lean (Massot) | controlled natural language, FR and EN; handwritten proofs |
+
+- The Atlas publishes its extractor and its graph under MIT.
+- foldout adapts that extractor and reads that graph.
+
+## Risks
+
+- Versions: each proof pins its Lean and Mathlib versions. One extractor build per Lean version.
+- Compilation: Sutherland used 192 cores for the largest proofs. Milestone 3 does not fit on a workstation.
+
+## Decisions
+
+| Question | Decision | Date |
+|---|---|---|
+| Is the Atlas extractor published? | yes, MIT, adapted here | 2026-12-26 |
+| Export format | JSON Lines from Lean, converted to SQLite in Rust | 2026-12-26 |
+| Tauri or egui | egui, full Rust | 2026-12-26 |
+| Interface language | translatable, English by default, French shipped with the proof of concept | 2026-12-26 |
+| Documentation language | English | 2026-12-26 |
+| Licence | Apache-2.0 | 2026-12-26 |
+
+## Licence
+
+- foldout: Apache-2.0, see `LICENSE`.
+- Third-party parts: see `THIRD_PARTY.md`.
+
+## Sources
+
+- [The Riemann Proof Atlas, arXiv 2612.08225](https://arxiv.org/abs/2612.08225)
+- [Riemann Proof Atlas, code and data](https://github.com/ahmadhassant/riemann-proof-atlas)
+- [OpenAI, math](https://github.com/openai/math)
+- [Sutherland, alpoge-anon-claude](https://github.com/AndrewVSutherland/alpoge-anon-claude)
+- [Rubinstein, the 41 Alpöge files](https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/)
+- [OpenAI, extended Riemann: Lean checks](https://dev.to/paullovelace/openai-claims-the-extended-riemann-hypothesis-two-outside-lean-checks-pass-and-what-that-does-not-2o08)
+- [OpenAI, Beal: Lean check](https://www.vlsi.kr/en/openai-beal-conjecture-proof-claim-lean-verification-en/)
+- [MACCUS, abc: checks and obfuscation](https://maccus.fr/en/abc-conjecture-lean-checks/)

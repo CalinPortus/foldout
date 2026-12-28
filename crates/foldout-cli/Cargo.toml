@@ -1,0 +1,16 @@
+[package]
+name = "foldout-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "foldout"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+foldout-core.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true

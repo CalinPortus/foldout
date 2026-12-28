@@ -1,0 +1,286 @@
+//! The copy in Markdown, read back without the interface. English, the language at the start.
+
+mod fixture;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use fixture::{Decl, Fixture};
+use foldout_viewer::i18n::{Key, t};
+use foldout_viewer::markdown::{self, Choice};
+use foldout_viewer::sheet::{Section, Sheet};
+use foldout_viewer::store::Store;
+
+struct File(PathBuf);
+
+impl File {
+    fn new(f: &Fixture) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("foldout-copy-{}-{n}.db", std::process::id());
+        let file = Self(std::env::temp_dir().join(name));
+        f.write(&file.0);
+        file
+    }
+
+    fn copy(&self, name: &str, choice: Choice) -> String {
+        let store = Store::open(&self.0).unwrap();
+        let meta = store.meta();
+        let sheet = Sheet::load(&store, store.find(name).unwrap()).unwrap();
+        markdown::page(&store, &meta, &sheet, false, &choice)
+    }
+}
+
+impl Drop for File {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn copy(f: &Fixture, name: &str, choice: Choice) -> String {
+    File::new(f).copy(name, choice)
+}
+
+fn all(full: bool) -> Choice {
+    let mut choice = Choice::default();
+    choice.tick_all(true);
+    choice.full = full;
+    choice
+}
+
+fn only(section: Section, full: bool) -> Choice {
+    let mut choice = all(full);
+    choice.tick_all(false);
+    *choice.tick(section) = true;
+    choice
+}
+
+/// `P.main` and definitions, without a text.
+fn defs(names: &[String]) -> Fixture {
+    let mut f = Fixture::new("defs");
+    let main = ["P.main".to_owned()];
+    for name in main.iter().chain(names) {
+        f.add(Decl {
+            name: name.clone(),
+            kind: if name == "P.main" { "theorem" } else { "def" },
+            root: name == "P.main",
+            ..Decl::default()
+        });
+    }
+    f
+}
+
+#[test]
+fn a_term_says_what_brings_it_and_its_value() {
+    let mut f = defs(&["P.first".into(), "P.second".into()]);
+    f.link("P.main", &["*P.first"]);
+    f.link("P.first", &["P.second"]);
+    let second = f.get("P.second");
+    (second.tree, second.value) = (Some("{}".into()), Some("4 * 3".into()));
+    let text = copy(&f, "P.main", only(Section::Terms, false));
+    assert!(text.contains("### `P.first`\n\nDefinition\n\n"), "{text}");
+    let second = "### `P.second`\n\nDefinition · in `first`\n\n";
+    assert!(text.contains(second), "{text}");
+    assert!(text.contains("\n\nDefined as: `4 * 3`\n"), "{text}");
+}
+
+/// The mark is about what the statement of this declaration names, not about its users.
+#[test]
+fn the_users_are_never_marked_as_part_of_the_statement() {
+    let f = fixture::small();
+    let mark = t(Key::ListInStatement);
+    let uses = only(Section::Uses, true);
+    let text = copy(&f, "Primes.exists_new_prime_factor", uses);
+    assert!(text.contains(&format!("- `Primes.IsThreeMod` · Definition · {mark}\n")));
+    let text = copy(&f, "Primes.IsThreeMod", only(Section::UsedBy, true));
+    assert!(text.contains("- `Primes.exists_new_prime_factor` · Theorem\n"));
+    assert!(!text.contains(mark), "{text}");
+}
+
+#[test]
+fn a_missing_statement_is_told_and_is_no_reference() {
+    let mut f = fixture::small();
+    let name = "Primes.exists_new_prime_factor";
+    f.get(name).statement = None;
+    let text = copy(&f, name, Choice::default());
+    assert!(text.contains(t(Key::ReadingAuto)));
+    assert!(!text.contains(t(Key::StatementReference)), "{text}");
+    let none = format!("## Lean statement\n\n{}\n", t(Key::StatementNone));
+    assert!(text.contains(&none), "{text}");
+}
+
+#[test]
+fn texts_of_the_file_show_as_they_are() {
+    let mut f = Fixture::new("The *C\\**-algebra");
+    f.meta(&[("about", "1. a * b_c\nEnd")]);
+    f.add(Decl {
+        name: "P.main".into(),
+        kind: "theorem",
+        root: true,
+        en: Some("2. Let `n` be.".into()),
+        ..Decl::default()
+    });
+    let file = File::new(&f);
+    let edit = rusqlite::Connection::open(&file.0).unwrap();
+    let sql = "UPDATE summary SET origin = 'human', reviewed_by = 'A_B'";
+    assert_eq!(edit.execute(sql, []).unwrap(), 1);
+    drop(edit);
+    let text = file.copy("P.main", Choice::default());
+    assert!(
+        text.contains("- Seen in the proof: The \\*C\\\\\\*\\*-algebra\n"),
+        "{text}"
+    );
+    assert!(text.contains("\n\n1\\. a \\* b_c\n\nEnd\n\n"), "{text}");
+    assert!(text.contains("\n\n2\\. Let `n` be.\n\n"), "{text}");
+    assert!(text.contains("\n\nReviewed by A_B.\n"), "{text}");
+}
+
+#[test]
+fn a_reading_in_another_language_is_told_and_only_then() {
+    let f = fixture::small();
+    let reading = |name: &str| copy(&f, name, only(Section::Reading, false));
+    let other = reading("Primes.euclidNumber_pos");
+    let told = "No reading in English for this one. Language shown: Français.";
+    assert!(other.contains(told), "{other}");
+    let same = reading("Primes.euclidNumber_mod_four");
+    assert!(!same.contains("No reading in English"), "{same}");
+}
+
+/// Sections and order, for the panel and for the copy.
+#[test]
+fn each_declaration_has_its_sections_in_order() {
+    let mut told = fixture::small();
+    told.meta(&[("about", "Primes never end.")]);
+    let titles = |f: &Fixture, name: &str| -> Vec<String> {
+        let text = copy(f, name, all(true));
+        let titles = text.lines().filter_map(|l| l.strip_prefix("## "));
+        titles.map(str::to_owned).collect()
+    };
+    let names = |keys: &[Key]| -> Vec<&str> { keys.iter().map(|k| t(*k)).collect() };
+    use Key::*;
+    let root = "Primes.infinite_primes_three_mod_four";
+    let end = [AxiomsTitle, PlaceTitle, UsesTitle, SourceTitle];
+    let start = [AboutTitle, ReadingTitle, StatementTitle, DocTitle];
+    assert_eq!(titles(&told, root), names(&[&start[..], &end].concat()));
+    let start = [DocTitle, ReadingTitle, StatementTitle];
+    let small = fixture::small();
+    assert_eq!(titles(&small, root), names(&[&start[..], &end].concat()));
+    let end = [PlaceTitle, UsesTitle, UsedByTitle, SourceTitle];
+    let start = [TwinTitle, ReadingTitle, StatementTitle];
+    let twin = titles(&small, "Primes.exists_prime_factor");
+    assert_eq!(twin, names(&[&start[..], &end].concat()));
+    let start = [ReadingTitle, StatementTitle, BodyTitle];
+    let body = titles(&small, "Primes.IsThreeMod");
+    assert_eq!(body, names(&[&start[..], &end].concat()));
+    let library = [ReadingTitle, StatementTitle, UsedByTitle];
+    assert_eq!(titles(&small, "Nat.Prime"), names(&library));
+}
+
+#[test]
+fn a_twin_outside_mathlib_comes_with_its_library() {
+    let name = "Primes.exists_prime_factor";
+    let twin = only(Section::Twin, false);
+    let mathlib = copy(&fixture::small(), name, twin);
+    assert!(mathlib.contains(t(Key::TwinBody)) && mathlib.contains(t(Key::TwinAdvice)));
+    let mut f = fixture::small();
+    f.get(name).twin = Some("TauCeti: Nat.prime_factor".into());
+    let other = copy(&f, name, twin);
+    assert!(
+        other.contains("TauCeti, already holds this exact statement"),
+        "{other}"
+    );
+    assert!(other.contains("`Nat.prime_factor`"), "{other}");
+    assert!(!other.contains(t(Key::TwinAdvice)), "{other}");
+}
+
+#[test]
+fn the_place_counts_each_side() {
+    let names = ["up", "a", "b", "c", "d", "shared"].map(|name| format!("P.{name}"));
+    let mut f = defs(&names);
+    f.link("P.main", &["P.up", "P.shared"]);
+    f.link("P.up", &["P.a"]);
+    f.link("P.a", &["P.b", "P.c", "P.d", "P.shared"]);
+    let text = copy(&f, "P.a", only(Section::Place, false));
+    let place = "## Place in the proof\n\n\
+        - 3 steps of its own: they serve nothing else in this proof.\n\
+        - 2 steps rest on it, directly or not.\n\
+        - Rests on 4 steps, directly or not.\n";
+    assert!(text.ends_with(place), "{text}");
+}
+
+#[test]
+fn only_the_lists_around_wait_for_a_tick() {
+    let usual = Choice::default();
+    for section in Section::ALL {
+        let around = matches!(
+            section,
+            Section::Place | Section::Uses | Section::UsedBy | Section::Source
+        );
+        assert_eq!(usual.has(section), !around, "{section:?}");
+    }
+}
+
+/// `Theory.main` states `Theory.inside`, whose body holds signs of the library.
+fn signs() -> Fixture {
+    let mut f = Fixture::new("signs");
+    let tree = r#"{"binders":[],"value":"s ⊆ half","signs":{" ⊆ ":"LE.le"," ≤ ":"LE.le",
+        " ∧ ":"And","⟪":"Inner.inner","⟫":"Inner.inner","|":null}}"#;
+    for (name, doc) in [
+        ("Theory.main", None),
+        ("Theory.inside", None),
+        ("LE.le", Some("The less-equal relation:\n* `a`\n* `b`")),
+        ("And", None),
+        (
+            "Inner.inner",
+            Some("The inner product.\n\nNot in the copy."),
+        ),
+    ] {
+        let read = name == "Theory.inside";
+        f.add(Decl {
+            name: name.into(),
+            kind: if name == "Theory.main" {
+                "theorem"
+            } else {
+                "def"
+            },
+            root: name == "Theory.main",
+            external: !name.starts_with("Theory."),
+            doc: doc.map(str::to_owned),
+            value: read.then(|| "s ⊆ half ∧ ⟪s, |s|⟫ ≤ ⟪s, s⟫".to_owned()),
+            en: read.then(|| "Means: `s ⊆ half`.".to_owned()),
+            tree: read.then(|| tree.to_owned()),
+            ..Decl::default()
+        });
+    }
+    f.link("Theory.main", &["*Theory.inside"]);
+    f.link("Theory.inside", &["LE.le", "And", "Inner.inner"]);
+    f
+}
+
+/// The reader of a copy has no tooltip.
+#[test]
+fn each_sign_is_explained_once() {
+    let text = copy(&signs(), "Theory.inside", only(Section::Signs, false));
+    let expected = format!(
+        "## Signs\n\n{}\n\n\
+         - `⊆` · `LE.le` · {}\n\
+         - `∧` · `And`\n\
+         - `⟪` `⟫` · `Inner.inner` · The inner product.\n\
+         - `≤` · `LE.le` · The less-equal relation:\n  - `a`\n  - `b`\n",
+        t(Key::SignsHint),
+        t(Key::SignSubset),
+    );
+    assert!(text.ends_with(&expected), "{text}");
+}
+
+#[test]
+fn the_signs_of_a_term_go_with_the_term() {
+    let f = signs();
+    let mut choice = Choice::default();
+    let text = copy(&f, "Theory.main", choice);
+    let row = format!("- `⊆` · `LE.le` · {}\n", t(Key::SignSubset));
+    assert!(text.contains(&row), "{text}");
+    *choice.tick(Section::Terms) = false;
+    let text = copy(&f, "Theory.main", choice);
+    assert!(!text.contains(t(Key::SignsTitle)), "{text}");
+}

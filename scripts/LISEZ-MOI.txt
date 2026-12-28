@@ -1,0 +1,38 @@
+foldout, preuve de concept
+==========================
+
+Lancer
+  1. Copier ce dossier entier sur le disque Windows (par exemple dans Documents).
+  2. Double-cliquer sur foldout-viewer.exe.
+  3. Choisir une preuve dans la liste.
+
+Se repérer
+  - Cliquer sur une étape : son énoncé s'affiche à droite.
+  - Cliquer sur le + d'une étape : montrer ce qu'elle utilise.
+  - Cliquer sur un nom en bleu dans une lecture : ouvrir sa fiche.
+    Les noms de la bibliothèque Lean s'ouvrent aussi : ils se soulignent au passage de la souris.
+  - Laisser la souris sur un signe (‖, ∑, μHE[) ou sur un nom : une bulle dit ce qu'il désigne.
+    Dans la lecture, dans l'énoncé Lean et dans le corps d'une définition.
+    Le commentaire est celui de la bibliothèque, en anglais.
+    Quelques signes (⊆, ∉, ⊔) ont une explication écrite pour foldout.
+    Sur le nom d'une condition, comme hu, la bulle dit à quoi il sert.
+    Pas de bulle sur :
+      un signe qui a plusieurs sens dans la même fiche (souvent ↑) ;
+      les signes du langage lui-même (→, ∀, ↦) ;
+      une variable, comme x ;
+      la section Code source Lean.
+  - Bouton Copier la fiche, en haut à droite : choisir les sections et le niveau de détail,
+    puis copier en Markdown (du texte simple qui garde les titres et les listes)
+    et coller dans un message ou une note.
+  - Onglet Ossature : les théorèmes seuls, les plus grandes parties d'abord.
+      Si A, alors B : les théorèmes qui relient des énoncés nommés, sans variable.
+      Briques : les théorèmes qui ne reposent que sur des définitions et leurs conditions.
+      Repose sur : fixer un maximum, pour les étapes qui demandent peu de lecture.
+  - Molette : zoomer. Glisser : se déplacer. Ctrl+F : chercher.
+  - Changer de langue : liste en haut à droite.
+
+Contenu
+  - foldout-viewer.exe  le programme, sans installation ni connexion.
+  - samples             les six preuves d'exemple.
+  - tools               foldout.exe, l'outil en ligne de commande qui fabrique les fichiers .db.
+  - licences            licence de foldout et des parties reprises.
