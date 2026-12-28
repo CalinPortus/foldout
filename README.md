@@ -23,6 +23,7 @@ A step and its sheet: the author's comment, the explanation of the file, the sta
 |---|---|
 | [How it works](docs/architecture.md) | from the Lean proof to the sheet: compile, database, requests |
 | [Blind tests](docs/research/blind-tests.md) | what the sheets alone tell about abc, Beal and Riemann |
+| [Object sheets](docs/objects/README.md) | one definition of a proof in plain words, and how to write such a sheet |
 | [File formats](docs/format.md) | `graph.jsonl` and `atlas.db` |
 
 ## Problem
