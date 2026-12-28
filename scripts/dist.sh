@@ -5,7 +5,7 @@
 #   OPENAI_MATH  folder with the Lean files of openai/math (its `lean` folder), optional
 #   ABC_LEAN     folder with the Lean files of lsernau/abc-lean (its `src` folder), optional
 #   MATHLIB      folder of mathlib4, optional
-#   Without them, the atlases hold no source text.
+#   Without them, the atlases hold no source text. `scripts/sources.sh` fetches them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -113,6 +113,11 @@ sample beal "${OPENAI_MATH:-}" "$openai" \
     --title "fr=La conjecture de Beal, preuve d'OpenAI" \
     --about "Add two powers of positive whole numbers and get a third power, with every exponent at least 3: then the three numbers share a prime factor. With three equal exponents, this gives Fermat's last theorem. Proof written by an AI and published by OpenAI in December 2026. Checked by computer. It reuses a large part of the abc proof." \
     --about "fr=Additionner deux puissances d'entiers strictement positifs et obtenir une troisième puissance, avec trois exposants d'au moins 3 : alors les trois nombres ont un facteur premier commun. Avec trois exposants égaux, on retrouve le dernier théorème de Fermat. Preuve écrite par une IA et publiée par OpenAI en décembre 2026. Vérifiée par ordinateur. Elle réutilise une grande partie de la preuve d'abc."
+sample riemann "${OPENAI_MATH:-}" "$openai" \
+    --title "The extended Riemann hypothesis, OpenAI proof" \
+    --title "fr=L'hypothèse de Riemann étendue, preuve d'OpenAI" \
+    --about "The zeta function is tied to the way prime numbers are spread. Apart from the zeros that are known, -2, -4, -6 and so on, all the points where it is zero lie on a single line, the one of real part 1/2. The proof first shows a wider statement, for a whole family of such functions: this is the extended hypothesis. Proof written by an AI and published by OpenAI. Checked by computer. It shares a large part with the abc proof." \
+    --about "fr=La fonction zêta est liée à la répartition des nombres premiers. En dehors des zéros déjà connus, -2, -4, -6 et ainsi de suite, tous les points où elle s'annule sont sur une même droite, celle de partie réelle 1/2. La preuve montre d'abord un énoncé plus large, pour toute une famille de fonctions de ce genre : c'est l'hypothèse étendue. Preuve écrite par une IA et publiée par OpenAI. Vérifiée par ordinateur. Elle a une grande partie en commun avec la preuve d'abc."
 abc_lean=https://github.com/lsernau/abc-lean
 sample abc-short "${ABC_LEAN:-}" "$abc_lean" \
     --title "The abc conjecture, Alpöge and Claude proof, short edition" \

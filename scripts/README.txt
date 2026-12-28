@@ -37,6 +37,6 @@ Find your way
 
 Content
   - foldout-viewer.exe  the program, without installation or connection.
-  - samples             the eight sample proofs.
+  - samples             the nine sample proofs.
   - tools               foldout.exe, the command-line tool that makes the .db files.
   - licences            licence of foldout and of the parts it reuses.

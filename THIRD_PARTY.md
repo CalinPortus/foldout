@@ -20,13 +20,14 @@ The samples hold statements, comments and source lines of these projects. All ar
 | Project | Samples | Origin |
 |---|---|---|
 | Lean 4 (`Init`, `Std`) | all | <https://github.com/leanprover/lean4> |
-| Batteries | `abc`, `abc-short`, `beal`, `riemann-short`, `infinite-primes`, `nine-circle`, `triangular-covering` | <https://github.com/leanprover-community/batteries> |
+| Batteries | `abc`, `abc-short`, `beal`, `riemann`, `riemann-short`, `infinite-primes`, `nine-circle`, `triangular-covering` | <https://github.com/leanprover-community/batteries> |
 | Mathlib | all | <https://github.com/leanprover-community/mathlib4> |
 | Aesop | `abc-short`, `riemann-short` | <https://github.com/leanprover-community/aesop> |
 | `lsernau/abc-lean`, © 2026 Anthropic, PBC, rewritten from the release of Alpöge et al.; some declarations adapted from Mathlib. Texts: `scripts/licences/abc-lean-NOTICE.txt` and `abc-lean-ATTRIBUTION.md`, same names in `dist/licences` | `abc-short`, `riemann-short` | <https://github.com/lsernau/abc-lean> |
-| `openai/math` | `abc`, `beal`, `seven-colours`, `nine-circle`, `triangular-covering` | <https://github.com/openai/math> |
+| `openai/math` | `abc`, `beal`, `riemann`, `seven-colours`, `nine-circle`, `triangular-covering` | <https://github.com/openai/math> |
 | Formal Conjectures, modified by OpenAI: statements of `OAI.NumberTheory.ABC.Main`, © 2025 The Formal Conjectures Authors | `abc` | <https://github.com/google-deepmind/formal-conjectures> |
 | Mathlib, modified by OpenAI: `optionEquivRight_monomial` in `OAI.NumberTheory.ABC.Decoder.PacketOption`, © 2017 Johannes Hölzl, authors Johannes Hölzl, Johan Commelin, Mario Carneiro, Elias Judin | `abc` | <https://github.com/leanprover-community/mathlib4> |
+| Parts of Mathlib in `OAI.NumberTheory.Transcendence.Arith.CFT.Lower`, modified by OpenAI, © 2021 Thomas Browning, authors Thomas Browning | `riemann` | <https://github.com/leanprover-community/mathlib4> |
 | Fragments of Lean or Mathlib in `OAI.NumberTheory.Beal.Klein.Linear`, © 2026 Sophie Morel, authors Sophie Morel | `beal` | <https://github.com/leanprover-community/mathlib4> |
 | Fragments of Lean or Mathlib in `OAI.NumberTheory.Beal.Profile.RasterBasic`, © 2019 Zhouhang Zhou, authors Zhouhang Zhou, Yury Kudryashov, Sébastien Gouëzel, Rémy Degenne | `beal` | <https://github.com/leanprover-community/mathlib4> |
 | Fragments of Lean or Mathlib in `OAI.NumberTheory.Beal.JetBounds.Strip`, © 2020 Yury Kudryashov, authors Yury Kudryashov | `beal` | <https://github.com/leanprover-community/mathlib4> |

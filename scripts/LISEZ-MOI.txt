@@ -37,6 +37,6 @@ Se repérer
 
 Contenu
   - foldout-viewer.exe  le programme, sans installation ni connexion.
-  - samples             les huit preuves d'exemple.
+  - samples             les neuf preuves d'exemple.
   - tools               foldout.exe, l'outil en ligne de commande qui fabrique les fichiers .db.
   - licences            licence de foldout et des parties reprises.

@@ -64,6 +64,7 @@ In `../samples`, compressed with `gzip -9n`.
 | `triangular-covering` | a covering of a tetrahedron by triangular cylinders | 261 | 1,431 | 26,446 | 14 s |
 | `abc` | the abc conjecture, OpenAI proof | 12,885 | 8,112 | 601,729 | 206 s |
 | `beal` | Beal's conjecture, OpenAI proof | 26,894 | 10,914 | 1,253,735 | 828 s, libraries not loaded included |
+| `riemann` | the extended Riemann hypothesis, OpenAI proof | 21,559 | 12,812 | 1,102,421 | 895 s elapsed |
 | `abc-short` | the abc conjecture, short edition of the Alpöge proof | 12,812 | 12,667 | 799,587 | 105 s |
 | `riemann-short` | the Riemann hypothesis, short edition of the Alpöge proof | 11,034 | 12,419 | 694,869 | 125 s elapsed |
 
@@ -74,7 +75,7 @@ In `../samples`, compressed with `gzip -9n`.
 - Compared with the 34 libraries that OpenAI's repository requires, 23,700 modules read:
   - 311 s of CPU time for `abc`, 388 s elapsed; about 160 s elapsed for each other sample, two at a time;
   - `abc` has 3 twins: `instFactPrimeValNat` in Mathlib, `log2_pos` in PrimeNumberTheoremAnd,
-    `finrank_pos` in Iut. `beal` has 16. The four small samples have none.
+    `finrank_pos` in Iut. `beal` and `riemann` have 16 each. The four small samples have none.
 - `abc-short` and `riemann-short`: Lean v4.36.0, not compared with the 34 libraries. No twin in Mathlib.
 - These libraries were compiled for their statements only:
   - proofs by tactics replaced by `sorry`, with `debug.byAsSorry`;
@@ -94,6 +95,7 @@ nine-circle          --import OAI.Combinatorics.EuclideanRamsey.NineStatement --
 triangular-covering  --import OAI.Geometry.TriangularCovering.Main --project OAI --root OAI.TriangularCovering.main
 abc                  --import OAI.NumberTheory.ABC.Main --import Mathlib --project OAI --root OAI.NumberTheory.ABC.abc
 beal                 --import OAI.NumberTheory.Beal.Main --import Mathlib --project OAI --root OAI.NumberTheory.Beal.conjecture
+riemann              --import OAI.NumberTheory.ExtendedRiemannHypothesis.Main --import Mathlib --project OAI --root OAI.NumberTheory.ExtendedRiemannHypothesis.riemannHypothesis
 abc-short            --import Theorems.Abc --project Theorems --project New --project Lib --project Definitions --root Theorems.abc
 riemann-short        --import Theorems.Riemann --project Theorems --project New --project Lib --project Definitions --root Theorems.riemannHypothesis
 ```
