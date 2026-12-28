@@ -95,14 +95,75 @@ scripts/dist.sh
 - Writes `dist/`: programs, sample atlases, licences.
 - `OPENAI_MATH` and `MATHLIB`: folders of the Lean sources, optional. Without them, the atlases hold no source text.
 
-Atlas from a proof:
+## From a Lean proof to the viewer
+
+Example: "Seven colours for the plane", from [`openai/math`](https://github.com/openai/math).
+
+1. Build the two tools, once, from the foldout folder:
 
 ```sh
-foldout import graph.jsonl.gz -o atlas.db --src path/to/lean/sources \
-    --title "My proof" --title "fr=Ma preuve" --about "What the proof shows."
+cargo build --release -p foldout-cli
+(cd extractor && lake build)
+export FOLDOUT=$PWD
 ```
 
-- Extraction: see `extractor/README.md`.
+2. Go to the Lean project of the proof, and compile the proof:
+
+```sh
+cd path/to/proof
+lake exe cache get      # Mathlib already compiled, when the project uses it
+lake build OAI.Geometry.PlaneColoring.Main
+```
+
+3. Extract the graph of its steps:
+
+```sh
+lake env $FOLDOUT/extractor/.lake/build/bin/foldout-extract \
+  --import OAI.Geometry.PlaneColoring.Main \
+  --project OAI \
+  --root OAI.Problem160.properColoring_seven \
+  --out proof.jsonl
+```
+
+4. Make the atlas:
+
+```sh
+$FOLDOUT/target/release/foldout import proof.jsonl -o proof.db --src . \
+  --title "My proof" --title "fr=Ma preuve" --about "What the proof shows."
+```
+
+5. Open `proof.db` in the viewer.
+
+| To adapt | Meaning |
+|---|---|
+| `--import` | module that holds the main theorem |
+| `--project` | first part of the module names of the proof: tells it apart from its libraries |
+| `--root` | full name of the main theorem |
+
+- The proof and the extractor must use the same version of Lean.
+  - Read the version in the `lean-toolchain` file of the proof.
+  - The extractor is set to v4.34.1. For another version: copy that file over `extractor/lean-toolchain`, then `lake build` again.
+
+| Lean version | Proofs | Extractor |
+|---|---|---|
+| v4.33.1 | Riemann, Alpöge: original, ~17 M lines | builds unchanged, own tests pass |
+| v4.34.1 | OpenAI; 41 statements, Alpöge | used for the samples |
+| v4.35.0 | Riemann, Alpöge: [shorter edition](https://github.com/lsernau/grh-lean), ~300 k lines | builds unchanged, own tests pass |
+
+- v4.33.1 and v4.35.0: tried on the extractor's test file only, not on these proofs.
+
+Time and memory:
+
+| Step | Time | Memory |
+|---|---|---|
+| Lean compilation | abc: about 4 minutes. Extended Riemann: 53 minutes | 3 to 4 GB |
+| extraction | abc: 2 to 6 minutes. Extended Riemann: 15 minutes | up to 7 GB, most of it compiled files mapped from disk |
+| import | abc: 2 seconds | small |
+
+- The Lean compilation takes most of the time. Lean, compilation and extraction, takes the memory: foldout itself needs little.
+- Measured on a 16-thread computer with 15 GB for Linux, memory of the other programs not counted.
+- The 17 M lines are out of reach there: 175,187 files, more than 3 hours on a group of servers ([source](https://mrubinst.github.io/grh-lean-verification/)).
+- All the options: `extractor/README.md` and `foldout import --help`.
 
 ## Analyses
 

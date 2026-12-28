@@ -287,6 +287,7 @@ Names in the tree:
 
 - One Lean version per build. An `.olean` file is readable only by the version that wrote it.
   For a proof in another version: change `lean-toolchain`, rebuild, fix what changed in Lean's API.
+  v4.33.1 and v4.35.0: nothing to fix, `lake test` passes.
 - The proof must be compiled first. The extractor does not read `.lean` files.
 - The printed text is what Lean shows, not a source that always compiles again:
   - in `stmt` and in the `value` of the declaration, the type of a numeral is always hidden;
