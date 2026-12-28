@@ -4,6 +4,21 @@ Explorer for giant Lean proofs: navigable graph, progressive unfolding, statemen
 
 Status: proof of concept.
 
+![The main parts of the abc proof, largest first, and the sheet of one of them](docs/images/backbone.png)
+
+<details>
+<summary>More screenshots</summary>
+
+A whole proof unfolded: "Covering a tetrahedron with cylinders", 200 steps.
+
+![A proof of 200 steps, all unfolded](docs/images/unfolded.png)
+
+A step and its sheet: the author's comment, the explanation of the file, the statement put into words.
+
+![A step of the short edition of abc, with its sheet](docs/images/sheet.png)
+
+</details>
+
 | Read | To learn |
 |---|---|
 | [How it works](docs/architecture.md) | from the Lean proof to the sheet: compile, database, requests |
