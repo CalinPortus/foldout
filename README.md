@@ -156,11 +156,15 @@ Time and memory:
 
 | Step | Time | Memory |
 |---|---|---|
-| Lean compilation | abc: about 4 minutes. Extended Riemann: 53 minutes | 3 to 4 GB |
+| Lean compilation | abc: about 4 minutes. Extended Riemann: 53 minutes | 8 to 12 GB, of which 1 to 2 GB for Lean itself and the rest cache |
 | extraction | abc: 2 to 6 minutes. Extended Riemann: 15 minutes | up to 7 GB, most of it compiled files mapped from disk |
 | import | abc: 2 seconds | small |
 
 - The Lean compilation takes most of the time. Lean, compilation and extraction, takes the memory: foldout itself needs little.
+- Cache: the compiled files of Mathlib, which Linux keeps in memory to avoid reading them again from disk.
+  - It grows when memory is free. Linux takes it back when another program needs it.
+  - With less free memory, the compilation is slower.
+- Memory of the compilation: measured on another proof of abc, 597 files, 6 threads, Lean v4.36.0.
 - Measured on a 16-thread computer with 15 GB for Linux, memory of the other programs not counted.
 - The 17 M lines are out of reach there: 175,187 files, more than 3 hours on a group of servers ([source](https://mrubinst.github.io/grh-lean-verification/)).
 - All the options: `extractor/README.md` and `foldout import --help`.
