@@ -10,6 +10,9 @@ use crate::sheet::{self, Links, Section, Sheet};
 use crate::signs;
 use crate::store::{Brief, Link, Meta, Store, best_reading};
 
+mod object;
+pub use object::{Export, export};
+
 /// What a reader wants in the copy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice {

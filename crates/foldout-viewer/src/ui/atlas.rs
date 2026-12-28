@@ -8,6 +8,7 @@ use super::canvas::{Canvas, Event, Goal, group_of};
 use super::details::DetailsPanel;
 use super::search::Search;
 use super::ways::Ways;
+use crate::markdown::Export;
 use crate::model::{DeclId, Group, History, NodeKey, Source as _, Unfolding};
 use crate::options::Step;
 use crate::store::{Meta, OpenError, Store};
@@ -50,6 +51,10 @@ impl Atlas {
             atlas.history.push(root);
         }
         Ok(atlas)
+    }
+
+    pub fn take_export(&mut self) -> Option<Export> {
+        self.details.export.take()
     }
 
     pub fn is_settled(&self) -> bool {

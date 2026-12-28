@@ -15,16 +15,19 @@ An object sheet explains one definition of a proof in plain words: what it is, i
 | "obvious" or "less obvious" | the person or the AI that reads the statements |
 | the plain words, the image | the same |
 
-- The button "Copy entry" of the viewer gives the sheet of one step. An object sheet gathers many steps.
-- `foldout` has no command for object sheets.
+- Select a definition in the viewer, then "Export object…": one Markdown file with the automatic part.
+  - It holds the results of requests 1 to 7 below, the reading of the definition, and the terms it rests on.
+  - It does not sort the theorems and does not explain them. It is not a sheet yet.
+  - Read it, or give it to an AI with this page.
+- The button "Copy entry" gives one step only.
 - About two minutes for an AI agent, with a review to add. By hand: count the theorems first, 93 to read for `Layout`.
 
 ## Make one
 
-Needed: an atlas (`.db`) that holds the source text, and a tool that reads SQLite: `sqlite3`, DB Browser for SQLite, or Python.
+Needed: an atlas (`.db`) that holds the source text. For the requests, a tool that reads SQLite: `sqlite3`, DB Browser for SQLite, or Python.
 
 1. Pick the object: tab "Definitions" of the viewer, the most used first.
-2. Run the requests below. Replace `OBJECT` with the full name, for example `OAI.NumberTheory.Transcendence.Tensor.Layout`.
+2. Export it. Or run the requests below. Replace `OBJECT` with the full name, for example `OAI.NumberTheory.Transcendence.Tensor.Layout`.
 3. Read the text of the author on the file, request 2. It is often the best explanation. Lean does not check it.
 4. Read the definition. Write each rule in one sentence.
 5. Read every theorem of request 4. Sort it:
@@ -148,7 +151,8 @@ db = sqlite3.connect(f"file:{atlas}?mode=ro", uri=True)
 rows = db.execute("SELECT display FROM decl WHERE kind = 'theorem' AND display LIKE ? || '.%'", (name,))
 theorems = {row[0][len(name) + 1:] for row in rows}
 last = name.rsplit(".", 1)[-1] + "."
-written = {word.removeprefix(last) for word in re.findall(r"`([^`]+)`", open(sheet).read())}
+text = re.sub(r"^```.*?^```", "", open(sheet).read(), flags=re.S | re.M)
+written = {word.removeprefix(last) for word in re.findall(r"`([^`\n]+)`", text)}
 print(len(theorems), "theorems, missing:", sorted(t for t in theorems if t.removeprefix(last) not in written))
 ```
 

@@ -28,6 +28,7 @@ Find your way
   - Copy entry button, top right: choose the sections and the level of detail,
     then copy as Markdown (plain text that keeps its titles and its lists)
     and paste in a message or a note.
+  - Export object button, on a definition: a file with its rules, its theorems and where it is used
   - Backbone tab: the theorems alone, the largest parts first.
       If A, then B: the theorems that link named statements, without variables.
       Bricks: the theorems that rest only on definitions and their conditions.

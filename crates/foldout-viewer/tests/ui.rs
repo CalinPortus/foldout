@@ -542,6 +542,42 @@ fn copy_gives_the_statement() {
     assert!(ui.copied[0].contains("∃ p, n < p"), "{:?}", ui.copied);
 }
 
+#[test]
+fn an_object_is_exported_from_its_definition() {
+    let dir = Folder::new("export");
+    let file = dir.write("small.db", &fixture::small());
+    let mut ui = Driver::new("en", Some(&file), false, LARGE);
+    assert!(
+        !ui.shows(t(Key::ObjectExport)),
+        "a theorem is not an object"
+    );
+    ui.select("Primes.IsThreeMod");
+    ui.click_text(t(Key::ObjectExport));
+    let export = ui.app.take_export().expect("a text to save");
+    assert_eq!(export.name, "foldout-IsThreeMod.md");
+    assert!(export.text.starts_with("# `IsThreeMod`"));
+    assert!(ui.app.take_export().is_none(), "saved once");
+    assert!(ui.copied.is_empty(), "the clipboard stays as it is");
+
+    // The smallest window: the buttons leave the kind on one row.
+    for lang in ["en", "fr"] {
+        drop(ui);
+        ui = Driver::new(lang, Some(&file), false, vec2(900.0, 600.0));
+        ui.select("Primes.IsThreeMod");
+        let screen = Rect::from_min_size(Pos2::ZERO, ui.size);
+        let kind = t(Key::KindDefinition);
+        let canvas = ui.canvas().right();
+        let kinds = ui.texts.iter().filter(|(text, _)| text == kind);
+        let shown = kinds.map(|(_, rect)| *rect).find(|r| r.left() > canvas);
+        let shown = shown.expect("the kind in the panel");
+        assert!(shown.height() < 25.0, "{lang}: {shown:?}");
+        for key in [Key::CopySheet, Key::ObjectExport] {
+            let button = ui.at(t(key), screen).expect("a button");
+            assert!(!button.intersects(shown), "{lang}: {key:?}");
+        }
+    }
+}
+
 /// Titles of the sections of a copy, from top to bottom.
 fn titles(copy: &str) -> Vec<&str> {
     copy.lines().filter_map(|l| l.strip_prefix("## ")).collect()

@@ -323,3 +323,93 @@ fn the_signs_of_a_term_go_with_the_term() {
     let text = copy(&f, "Theory.main", choice);
     assert!(!text.contains(t(Key::SignsTitle)), "{text}");
 }
+
+/// `P.Grid`: a structure with one part and one rule, and what surrounds it.
+fn grid() -> Fixture {
+    let mut f = Fixture::new("grid");
+    let mut add = |name: &str, kind: &'static str, tree: Option<&str>| {
+        f.add(Decl {
+            name: name.into(),
+            kind,
+            module: "P.Basic".into(),
+            line: 1 + f.decls.len() as i64,
+            statement: Some(format!("{name} : stated")),
+            source: Some(format!("source of {name}")),
+            tree: tree.map(Into::into),
+            ..Decl::default()
+        });
+    };
+    add("P.main", "theorem", None);
+    add("P.Grid", "inductive", Some(r#"{"binders":[]}"#));
+    let fields = r#"{"binders":[{"n":"cell","cls":"data"},{"n":"glue","cls":"prop"}]}"#;
+    add("P.Grid.mk", "ctor", Some(fields));
+    add("P.Grid.cell", "def", None);
+    add("P.Grid.glue", "theorem", None);
+    add("P.Grid.casesOn", "def", None);
+    add("P.Grid.rec", "recursor", None);
+    add("P.Grid.leg", "def", None);
+    add("P.Grid.leg.injective", "theorem", None);
+    add("P.Grid.instNonempty", "theorem", None);
+    // Neighbours: another case, another name with the same start.
+    add("P.grid.other", "theorem", None);
+    add("P.GridLike", "def", None);
+    f.get("P.Grid").tag = Some("structure");
+    f.get("P.Grid.instNonempty").tag = Some("instance");
+    f.get("P.main").root = true;
+    f.link(
+        "P.main",
+        &["*P.Grid", "P.Grid.leg.injective", "P.grid.other"],
+    );
+    f.link("P.Grid", &["P.Grid.mk"]);
+    f.link("P.Grid.mk", &["*P.Grid"]);
+    for user in ["P.Grid.cell", "P.Grid.glue", "P.Grid.leg", "P.GridLike"] {
+        f.link(user, &["*P.Grid"]);
+    }
+    f.link("P.Grid.leg.injective", &["*P.Grid.leg"]);
+    f.link("P.grid.other", &["P.Grid.leg", "P.GridLike"]);
+    f
+}
+
+#[test]
+fn an_object_is_exported_with_all_that_bears_its_name() {
+    let file = File::new(&grid());
+    let store = Store::open(&file.0).unwrap();
+    let meta = store.meta();
+    let sheet = Sheet::load(&store, store.find("P.Grid").unwrap()).unwrap();
+    let export = markdown::export(&store, &meta, &sheet, false);
+    assert_eq!(export.name, "foldout-Grid.md");
+    assert!(store.take_fault().is_none());
+
+    let text = export.text;
+    let mut section = "";
+    let mut found = Vec::new();
+    for line in text.lines() {
+        if let Some(title) = line.strip_prefix("## ") {
+            section = title;
+        } else if let Some(name) = line.strip_prefix("### ") {
+            found.push((section, name));
+        }
+    }
+    let of = |key: Key| -> Vec<&str> {
+        let inside = found.iter().filter(|(section, _)| *section == t(key));
+        inside.map(|(_, name)| *name).collect()
+    };
+    assert_eq!(of(Key::ObjectParts), ["`cell`"]);
+    assert_eq!(of(Key::ObjectRules), ["`glue`"]);
+    assert_eq!(
+        of(Key::ObjectVocabulary),
+        ["`leg`"],
+        "made by Lean: left out"
+    );
+    assert_eq!(
+        of(Key::ObjectTheorems),
+        ["`leg.injective`", "`instNonempty`"]
+    );
+    let mut users = of(Key::ObjectUsers);
+    users.sort_unstable();
+    assert_eq!(users, ["`P.GridLike`", "`P.grid.other`", "`P.main`"]);
+    assert!(text.contains("source of P.Grid.leg.injective"));
+    assert!(!text.contains("source of P.Grid.glue"));
+    assert!(text.contains("- `P.Basic` · 2"), "{text}");
+    assert!(!text.contains(&*std::env::temp_dir().to_string_lossy()));
+}

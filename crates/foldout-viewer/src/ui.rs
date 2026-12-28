@@ -22,6 +22,7 @@ use eframe::egui::{
 };
 
 use crate::i18n::{self, Key, Lang, t, tf, tn};
+use crate::markdown::Export;
 use crate::options::{Options, Step};
 use crate::settings::Settings;
 use crate::store::OpenError;
@@ -251,7 +252,7 @@ impl App {
                 .frame(dialog_frame(ctx))
                 .show(ctx, |ui| {
                     ui.set_width(440.0f32.min(ctx.content_rect().width() - 80.0));
-                    ui.label(title(t(Key::ErrorTitle), 17.0));
+                    ui.label(title(error.title(), 17.0));
                     let palette = colors(ui.visuals());
                     ui.add(Label::new(small(path.display().to_string(), palette)).wrap());
                     ui.add_space(4.0);
@@ -372,6 +373,31 @@ impl App {
         }
     }
 
+    /// Text that the reader asked to save.
+    pub fn take_export(&mut self) -> Option<Export> {
+        match &mut self.screen {
+            Screen::Atlas(atlas) => atlas.take_export(),
+            Screen::Start(_) => None,
+        }
+    }
+
+    /// File dialog of the system. Needs the window.
+    fn save(&mut self, frame: &eframe::Frame) {
+        let Some(export) = self.take_export() else {
+            return;
+        };
+        let dialog = rfd::FileDialog::new()
+            .set_title(t(Key::DialogSaveTitle))
+            .add_filter("Markdown", &["md"])
+            .set_file_name(export.name)
+            .set_parent(frame);
+        if let Some(path) = dialog.save_file()
+            && let Err(error) = std::fs::write(&path, export.text)
+        {
+            self.error = Some((path, OpenError::Save(error.to_string())));
+        }
+    }
+
     fn is_settled(&self) -> bool {
         let tooltip = Duration::from_secs(1);
         if let Some((_, sent)) = self.point
@@ -428,6 +454,7 @@ impl eframe::App for App {
         self.show(ui);
         self.fit_display(ui.ctx());
         self.browse(frame);
+        self.save(frame);
         self.picture(&ui.ctx().clone());
     }
 

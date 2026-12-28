@@ -1,12 +1,12 @@
 //! Right panel: everything about the selected declaration.
 
-use eframe::egui::{self, Align, Label, Layout, RichText, ScrollArea, Ui};
+use eframe::egui::{self, Align, Button, Label, Layout, RichText, ScrollArea, Ui};
 
 use super::copy::{self, Done};
 use super::theme::{BODY, colors, small, title};
 use super::widgets::{self, RowStyle, callout, decl_row, lean_block, section};
 use crate::i18n::{Key, current, num, t, tf, tn};
-use crate::markdown;
+use crate::markdown::{self, Export};
 use crate::markup::{self, Line, Span};
 use crate::model::{DeclId, PAGE};
 use crate::sheet::{self, Section, Sheet};
@@ -54,6 +54,8 @@ pub struct DetailsPanel {
     pub scroll: Option<f32>,
     /// Check runs: opens the menu of the copy.
     pub open_copy: bool,
+    /// Text to save. The dialog of the system needs the window.
+    pub export: Option<Export>,
 }
 
 impl DetailsPanel {
@@ -135,6 +137,14 @@ impl DetailsPanel {
         if let Some(choice) = choice {
             let page = markdown::page(store, meta, sheet, self.apart, &choice);
             self.sheet_copied.copy(ui, page);
+        }
+        // On its own row: beside the other button, it would cover the kind in a narrow panel.
+        if details.brief.kind.is_notion() && !details.brief.external {
+            ui.add_space(2.0);
+            let button = ui.add(Button::new(t(Key::ObjectExport)).small());
+            if button.on_hover_text(t(Key::ObjectExportHint)).clicked() {
+                self.export = Some(markdown::export(store, meta, sheet, self.apart));
+            }
         }
         if self.apart {
             ui.add_space(4.0);

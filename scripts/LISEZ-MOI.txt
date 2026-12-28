@@ -28,6 +28,7 @@ Se repérer
   - Bouton Copier la fiche, en haut à droite : choisir les sections et le niveau de détail,
     puis copier en Markdown (du texte simple qui garde les titres et les listes)
     et coller dans un message ou une note.
+  - Bouton Exporter l'objet, sur une définition : un fichier avec ses règles, ses théorèmes et là où elle sert
   - Onglet Ossature : les théorèmes seuls, les plus grandes parties d'abord.
       Si A, alors B : les théorèmes qui relient des énoncés nommés, sans variable.
       Briques : les théorèmes qui ne reposent que sur des définitions et leurs conditions.

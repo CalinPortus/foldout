@@ -16,11 +16,13 @@ use crate::names;
 use crate::signs::Signs;
 
 mod backbone;
+mod object;
 pub use backbone::{Backbone, Entry, Order, Part};
+pub use object::{Object, Piece, USERS_MAX};
 
 pub const FORMAT_VERSION: &str = "1";
 
-/// Why a file, or a part of it, cannot be read.
+/// Why a file, or a part of it, cannot be read or saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenError {
     NotFound,
@@ -38,9 +40,18 @@ pub enum OpenError {
     Read(String),
     /// The file is open, one query failed. Text of SQLite.
     Query(String),
+    /// A text could not be saved. Text of the system.
+    Save(String),
 }
 
 impl OpenError {
+    pub fn title(&self) -> &'static str {
+        t(match self {
+            Self::Save(_) => Key::ErrorSaveTitle,
+            _ => Key::ErrorTitle,
+        })
+    }
+
     pub fn message(&self) -> String {
         match self {
             Self::NotFound => t(Key::ErrorNotFound).to_owned(),
@@ -56,6 +67,7 @@ impl OpenError {
             Self::Unsaved(name) => tf(Key::ErrorUnsaved, &[("name", name)]),
             Self::Read(detail) => tf(Key::ErrorRead, &[("detail", detail)]),
             Self::Query(detail) => tf(Key::ErrorQuery, &[("detail", detail)]),
+            Self::Save(detail) => tf(Key::ErrorSave, &[("detail", detail)]),
         }
     }
 
@@ -141,7 +153,7 @@ impl Kind {
     }
 
     /// Part of the vocabulary of the proof.
-    fn is_notion(self) -> bool {
+    pub fn is_notion(self) -> bool {
         matches!(
             self,
             Self::Definition
