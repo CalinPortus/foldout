@@ -87,6 +87,16 @@ impl Atlas {
         names::short(display, &self.namespace, taken, shared)
     }
 
+    /// Text at the top of a file. `None` too in an atlas made before this table.
+    pub fn file_doc(&self, module: &str) -> Result<Option<String>> {
+        let there = self.number("SELECT COUNT(*) FROM sqlite_master WHERE name = 'module'")?;
+        if there == 0 {
+            return Ok(None);
+        }
+        let sql = "SELECT doc FROM module WHERE name = ?1";
+        Ok(self.db.query_row(sql, [module], |r| r.get(0)).optional()?)
+    }
+
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
         Ok(self
             .db

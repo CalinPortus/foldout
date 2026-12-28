@@ -21,6 +21,8 @@ pub enum Section {
     About,
     Twin,
     Doc,
+    /// Text at the top of the file.
+    File,
     Reading,
     Terms,
     Statement,
@@ -35,10 +37,11 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::About,
         Self::Twin,
         Self::Doc,
+        Self::File,
         Self::Reading,
         Self::Terms,
         Self::Statement,
@@ -61,6 +64,7 @@ impl Section {
             Self::Statement => Key::StatementTitle,
             Self::Body => Key::BodyTitle,
             Self::Signs => Key::SignsTitle,
+            Self::File => Key::FileTitle,
             Self::Axioms => Key::AxiomsTitle,
             Self::Place => Key::PlaceTitle,
             Self::Uses => Key::UsesTitle,
@@ -148,12 +152,14 @@ impl Sheet {
             (Section::Twin, details.twin.is_some()),
             // The comment of the author: often the best key to the rest, unless there is a better one.
             (Section::Doc, doc && !presented),
+            (Section::File, details.file_doc.is_some() && !presented),
             (Section::Reading, true),
             (Section::Terms, !self.terms.list.is_empty()),
             (Section::Statement, true),
             (Section::Body, details.value.is_some()),
             (Section::Signs, self.signed),
             (Section::Doc, doc && presented),
+            (Section::File, details.file_doc.is_some() && presented),
             (Section::Axioms, brief.is_root),
             (Section::Place, !place_lines(details).is_empty()),
             // The file holds nothing about what the library uses: an empty list would be a lie.

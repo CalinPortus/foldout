@@ -6,6 +6,7 @@ use crate::metrics::Metric;
 use crate::open;
 use anyhow::{Context, Result};
 use rusqlite::params;
+use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,8 @@ pub struct Atlas<'a> {
     /// `None` for external declarations.
     pub metrics: &'a [Option<Metric>],
     pub sources: &'a [Option<String>],
+    /// Module → text at the top of its file.
+    pub files: &'a BTreeMap<String, String>,
     /// Position of a root → names of the axioms it uses, when known.
     pub roots: &'a [(usize, Option<Vec<String>>)],
     /// (declaration, language, text)
@@ -128,6 +131,11 @@ fn fill(path: &Path, atlas: &Atlas) -> Result<()> {
                 decl.twin,
                 axioms,
             ])?;
+        }
+
+        let mut insert = tx.prepare("INSERT INTO module (name, doc) VALUES (?1, ?2)")?;
+        for (name, doc) in atlas.files {
+            insert.execute(params![name, doc])?;
         }
 
         let mut insert =

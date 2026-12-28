@@ -194,6 +194,10 @@ fn run_import(args: ImportArgs) -> Result<String> {
     );
     if options.src.is_some() {
         out += &format!("  {} with their Lean source\n", count(report.with_source));
+        out += &format!(
+            "  {} with an explanation at the top\n",
+            plural(report.files_with_text, "file", "files")
+        );
     }
     out += &format!(
         "  {} compiler-generated helpers folded into their owner\n",

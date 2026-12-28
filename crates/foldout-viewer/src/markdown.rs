@@ -108,6 +108,15 @@ pub fn page(store: &Store, meta: &Meta, sheet: &Sheet, apart: bool, choice: &Cho
             },
             Section::Body => page.lean(details.value.as_deref().unwrap_or_default()),
             Section::Signs => page.signs(store, &signs),
+            Section::File => {
+                let whole = details.file_doc.as_deref().unwrap_or_default();
+                let start = markup::opening(whole);
+                page.quote(if choice.full { whole } else { start });
+                if !choice.full && start.len() < whole.len() {
+                    page.add(t(Key::FileCut));
+                }
+                page.add(format!("*{}*", t(Key::FileNote)));
+            }
             Section::Axioms => {
                 let axioms = details.axioms.as_deref();
                 let names = axioms.unwrap_or_default().iter().map(|name| code(name));

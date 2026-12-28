@@ -27,6 +27,12 @@ CREATE TABLE decl (
 CREATE INDEX decl_hash    ON decl(statement_hash);
 CREATE INDEX decl_display ON decl(display);
 
+-- Files of the proof that start with a text of the author. Absent from the older atlases.
+CREATE TABLE module (
+  name TEXT PRIMARY KEY,                   -- decl.module
+  doc  TEXT NOT NULL                       -- Markdown, see docs/format.md, "Text of a file"
+) WITHOUT ROWID;
+
 CREATE TABLE dep (
   src_id       INTEGER NOT NULL REFERENCES decl(id),
   dst_id       INTEGER NOT NULL REFERENCES decl(id),

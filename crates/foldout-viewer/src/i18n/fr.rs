@@ -338,6 +338,19 @@ pub static CATALOGUE: Catalogue = Catalogue {
         ),
         (BodyTitle, "Définition Lean"),
         (DocTitle, "Commentaire d'origine"),
+        (FileTitle, "Explication en tête du fichier"),
+        (
+            FileNote,
+            "Ce texte est livré avec la preuve. Il porte sur tout le fichier, pas seulement sur cette étape. Lean ne le vérifie pas.",
+        ),
+        (
+            FileMore,
+            "Tout lire ({n} mot)|Tout lire ({n} mots)",
+        ),
+        (
+            FileCut,
+            "Début seulement : la copie complète contient toute l'explication.",
+        ),
         (SourceTitle, "Code source Lean"),
         (Copy, "Copier"),
         (Copied, "Copié"),
@@ -355,7 +368,7 @@ pub static CATALOGUE: Catalogue = Catalogue {
         (CopyShort, "Abrégé"),
         (
             CopyShortHint,
-            "Les longues listes (termes expliqués, Utilise, Utilisé par) s'arrêtent après les premiers éléments, et la copie dit combien il en reste. Les textes Lean sont entiers.",
+            "Les longues listes (termes expliqués, Utilise, Utilisé par) s'arrêtent après les premiers éléments, et la copie dit combien il en reste. L'explication du fichier s'arrête après son début. Les textes Lean sont entiers.",
         ),
         (CopyFull, "Complet"),
         (

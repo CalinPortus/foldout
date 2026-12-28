@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub struct Sources {
     /// Text of each declaration, by position in the input.
     pub texts: Vec<Option<String>>,
+    /// Module → text at the top of its file.
+    pub files: BTreeMap<String, String>,
     /// Declarations with a line range whose file was not found.
     pub without_file: usize,
     /// Declarations whose range ends after the last line: the checkout is another version.
@@ -51,6 +53,9 @@ pub fn collect(dir: &Path, decls: &[Decl]) -> Result<Sources> {
         let bytes =
             std::fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
         let text = String::from_utf8_lossy(&bytes);
+        if let Some(doc) = file_doc(&text) {
+            sources.files.insert(module.to_owned(), doc);
+        }
         let lines: Vec<&str> = text.lines().collect();
         let read = |(line, end): Range| Some(lines.get(line - 1..end)?.join("\n"));
         for i in members {
@@ -155,6 +160,70 @@ fn only_attributes(text: &str) -> bool {
     true
 }
 
+/// The `/-! … -/` comments at the top. Rules: `docs/format.md`, "Text of a file".
+fn file_doc(text: &str) -> Option<String> {
+    let mut docs: Vec<&str> = Vec::new();
+    let mut rest = text.trim_start_matches('\u{feff}').trim_start();
+    // A `namespace` or the like was met: what follows can be about a part.
+    let mut opened = false;
+    while !rest.is_empty() {
+        let end = if let Some(end) = comment(rest) {
+            let inner = rest[..end].strip_prefix("/-!");
+            // An open comment is not a text to show.
+            if let Some(doc) = inner.and_then(|doc| doc.strip_suffix("-/")) {
+                let doc = doc.trim();
+                if !only_titles(doc) && (!opened || doc.starts_with("# ")) {
+                    docs.push(doc);
+                }
+            }
+            end
+        } else {
+            let end = rest.find('\n').unwrap_or(rest.len());
+            match before_code(&rest[..end]) {
+                Some(Before::File) => {}
+                Some(Before::Part) => opened = true,
+                None => break,
+            }
+            end
+        };
+        rest = rest[end..].trim_start();
+    }
+    (!docs.is_empty()).then(|| docs.join("\n\n").replace("\r\n", "\n"))
+}
+
+/// Nothing but titles: a mark in the file, not an explanation.
+fn only_titles(doc: &str) -> bool {
+    let mut lines = doc.lines().map(str::trim);
+    lines.all(|line| line.is_empty() || line.trim_start_matches('#').starts_with(' '))
+}
+
+/// Line that comes before the first declaration.
+enum Before {
+    /// Import, or section of the whole file.
+    File,
+    /// `namespace` and the like.
+    Part,
+}
+
+/// `None`: the code starts here.
+fn before_code(line: &str) -> Option<Before> {
+    let line = line.split("--").next().unwrap_or_default();
+    let mut words = line.split_whitespace().peekable();
+    while words
+        .next_if(|w| ["@[expose]", "public", "private", "meta", "noncomputable"].contains(w))
+        .is_some()
+    {}
+    match words.next()? {
+        "import" => Some(Before::File),
+        "module" | "prelude" | "section" => words.next().is_none().then_some(Before::File),
+        // `open X in` is a part of a declaration.
+        "namespace" | "universe" | "open" | "set_option" if !line.trim_end().ends_with(" in") => {
+            Some(Before::Part)
+        }
+        _ => None,
+    }
+}
+
 /// Length of the comment at the start of `text`. An open comment goes to the end.
 fn comment(text: &str) -> Option<usize> {
     if text.starts_with("--") {
@@ -253,6 +322,39 @@ mod tests {
         assert!(is_cut("  h : a = b := by "));
         assert!(is_cut("  h : a = b :="));
         assert!(!is_cut("  h : a = standby"));
+    }
+
+    #[test]
+    fn text_at_the_top_of_a_file() {
+        let doc = |text| file_doc(text);
+        let found = |text: &str| Some(text.to_owned());
+        let start = "/- Copyright. -/\nmodule\n\npublic import A.B -- why\nimport all C\n";
+        let text = format!("{start}\n/-!\n# Title\n\nBody /- inner -/ `x`.\n-/\n\nopen Nat\n");
+        assert_eq!(doc(&text), found("# Title\n\nBody /- inner -/ `x`."));
+        let two = "import A\n/-! One. -/\n-- note\n/-! Two. -/\ntheorem a : b\n/-! Three. -/";
+        assert_eq!(doc(two), found("One.\n\nTwo."));
+        let section = "module\n@[expose] public section\nnoncomputable section\n/-! Text. -/";
+        assert_eq!(doc(section), found("Text."));
+        // After a `namespace`: a title of the first level is about the file.
+        let named = "import A\nnamespace A\nopen B C\nuniverse u\n/-! # File\n\nText. -/";
+        assert_eq!(doc(named), found("# File\n\nText."));
+        // The title of a part is not a text.
+        let part = "/-! # File\n\nText. -/\n\n/-! ### Part -/\nsection Part";
+        assert_eq!(doc(part), found("# File\n\nText."));
+        for none in [
+            "",
+            "/-! # Title\n\n## Part -/",
+            "namespace A\n/-! ## Part\n\nText. -/",
+            "open A in\n/-! # File\n\nText. -/",
+            "import A\ntheorem a : b\n/-! ### Part -/",
+            "/-- Doc of a declaration. -/\ndef a := 1",
+            "section Part\n/-! Of the part. -/",
+            "/-!  -/",
+            "import A\n/-! Open.",
+            "namespace A\n/-! ### Part -/",
+        ] {
+            assert_eq!(doc(none), None, "{none}");
+        }
     }
 
     #[test]

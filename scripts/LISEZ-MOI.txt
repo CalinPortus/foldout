@@ -21,6 +21,10 @@ Se repérer
       les signes du langage lui-même (→, ∀, ↦) ;
       une variable, comme x ;
       la section Code source Lean.
+  - Explication en tête du fichier, sous le commentaire : le texte livré avec la preuve, en anglais.
+    Il porte sur tout le fichier. Lean ne le vérifie pas.
+    « Tout lire » le déplie.
+    Tous les fichiers n'en ont pas.
   - Bouton Copier la fiche, en haut à droite : choisir les sections et le niveau de détail,
     puis copier en Markdown (du texte simple qui garde les titres et les listes)
     et coller dans un message ou une note.

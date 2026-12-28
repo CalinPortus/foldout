@@ -88,6 +88,15 @@ pub fn show(atlas: &Atlas, name: &str, lang: Lang, top: usize) -> Result<String>
     }
 
     reading(atlas, &mut out, id, lang)?;
+    if !decl.external
+        && let Some(doc) = atlas.file_doc(&decl.module)?
+    {
+        section(
+            &mut out,
+            "Explanation at the top of the file (comes with the proof, not checked by Lean)",
+        );
+        indented(&mut out, &doc, "  ");
+    }
     importance(atlas, &mut out, id, &decl)?;
 
     // The atlas holds nothing about what the library uses: "0 declarations" would be false.

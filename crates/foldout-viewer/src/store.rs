@@ -234,6 +234,8 @@ pub struct Details {
     pub statement: Option<String>,
     pub value: Option<String>,
     pub doc: Option<String>,
+    /// Text at the top of the file of the declaration.
+    pub file_doc: Option<String>,
     pub source: Option<String>,
     pub twin: Option<String>,
     /// Declaration of the twin, when the file holds it. `None` for a twin written with its library.
@@ -732,6 +734,7 @@ impl Store {
                             statement: text(2)?,
                             value: text(3)?,
                             doc: text(4)?,
+                            file_doc: None,
                             source: text(5)?,
                             twin: text(6)?.filter(|name| !names::is_generated(name)),
                             twin_id: None,
@@ -755,6 +758,9 @@ impl Store {
                 }),
         )?;
         details.twin_id = details.twin.as_deref().and_then(|name| self.find(name));
+        if !details.brief.external {
+            details.file_doc = self.file_doc(&details.module);
+        }
         details.readings = self.readings(id);
         details.mentions = self.mentions(id, true);
         details.printed_mentions = match details.brief.kind.is_type() {
@@ -762,6 +768,20 @@ impl Store {
             false => details.mentions.clone(),
         };
         Some(details)
+    }
+
+    /// `None` too in an atlas made before this table.
+    fn file_doc(&self, module: &str) -> Option<String> {
+        let there = self.count("SELECT COUNT(*) FROM sqlite_master WHERE name = 'module'") > 0;
+        if !there {
+            return None;
+        }
+        let doc: Option<String> = self.or_note(
+            self.conn
+                .prepare_cached("SELECT doc FROM module WHERE name = ?1")
+                .and_then(|mut s| s.query_row([module], |r| r.get(0)).optional()),
+        );
+        doc.filter(|doc| !doc.trim().is_empty())
     }
 
     fn readings(&self, id: DeclId) -> Vec<Reading> {

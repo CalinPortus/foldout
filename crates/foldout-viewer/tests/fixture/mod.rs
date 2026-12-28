@@ -35,6 +35,8 @@ pub struct Decl {
 #[derive(Default)]
 pub struct Fixture {
     pub title: String,
+    /// Module, text at the top of its file.
+    pub files: Vec<(String, String)>,
     /// More rows of the `meta` table.
     pub meta: Vec<(String, String)>,
     pub version: String,
@@ -125,6 +127,10 @@ impl Fixture {
             ("foldout_version", "0.1.0".into()),
         ] {
             tx.execute("INSERT INTO meta VALUES (?1, ?2)", params![key, value])
+                .unwrap();
+        }
+        for (name, doc) in &self.files {
+            tx.execute("INSERT INTO module VALUES (?1, ?2)", params![name, doc])
                 .unwrap();
         }
         for (key, value) in &self.meta {

@@ -456,6 +456,39 @@ inductive Two
     );
 }
 
+/// The text of each file of the proof goes in the atlas once, and nothing else does.
+#[test]
+fn text_at_the_top_of_the_files() {
+    let folder = Folder::new("files");
+    folder.write(
+        "src/A.lean",
+        "import B\n\n/-! # Idea\n\nWhy. -/\n\ntheorem a : b := c\n",
+    );
+    folder.write("src/B.lean", "theorem b : c := d\n/-! ### Part -/\n");
+    let graph = [("a", "A", 5), ("a2", "A", 5), ("b", "B", 1), ("l", "L", 1)]
+        .map(|(n, m, line)| {
+            format!(r#"{{"n":"{n}","m":"{m}","k":"theorem","line":{line},"end_line":{line}}}"#)
+        })
+        .join("\n");
+    let graph = folder.write("g.jsonl", &graph);
+    let import = |src: Option<PathBuf>| {
+        let options = Options {
+            roots: vec!["a".into()],
+            src,
+            ..Options::default()
+        };
+        let report = run(&graph, &folder.path("o.db"), &options).unwrap();
+        let db = Connection::open(folder.path("o.db")).unwrap();
+        let sql = "SELECT COALESCE(group_concat(name || '=' || doc, ';'), '') FROM module";
+        (report.files_with_text, text(&db, sql))
+    };
+    assert_eq!(
+        import(Some(folder.path("src"))),
+        (1, "A=# Idea\n\nWhy.".into())
+    );
+    assert_eq!(import(None), (0, String::new()));
+}
+
 /// Lean can give the first line of a field only.
 #[test]
 fn source_of_a_field_on_several_lines() {

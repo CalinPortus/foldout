@@ -105,6 +105,10 @@ erDiagram
         text text
         text origin
     }
+    module {
+        text name
+        text doc
+    }
     meta {
         text key
         text value
@@ -117,6 +121,7 @@ erDiagram
 | `dep` | a link: this one uses that one |
 | `metric` | the weight of a step of the proof |
 | `summary` | the reading of a statement in one language |
+| `module` | the explanation at the top of a file, when there is one |
 | `meta` | a fact about the file: title, roots, Lean version |
 
 - Full schema: `crates/foldout-core/schema.sql`.

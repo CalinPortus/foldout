@@ -39,7 +39,17 @@ pub fn parse_doc(text: &str) -> Vec<Line> {
     let mut out: Vec<String> = Vec::new();
     let mut paragraph = false;
     let mut code = false;
+    let table = text.lines().any(is_rule);
     for line in text.lines() {
+        if table && !code && line.trim().starts_with('|') {
+            if !is_rule(line) {
+                let cells = line.trim().trim_matches('|').split('|').map(str::trim);
+                let cells: Vec<&str> = cells.filter(|cell| !cell.is_empty()).collect();
+                out.push(format!("- {}", cells.join(" · ")));
+            }
+            paragraph = false;
+            continue;
+        }
         if line.trim_start().starts_with("```") {
             code = !code;
             paragraph = false;
@@ -90,6 +100,76 @@ pub fn parse_doc(text: &str) -> Vec<Line> {
         }
     }
     lines
+}
+
+/// Start of a long Markdown text: its titles, then its first paragraph up to the end of a sentence.
+/// A formula or a list can come before that end. All of it when the rest is short.
+pub fn opening(text: &str) -> &str {
+    let text = text.trim_end();
+    let mut end = 0;
+    // Last line of the paragraph, once there is one.
+    let mut last = None;
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim();
+        if bare.is_empty() {
+            if last.is_some_and(ends_a_sentence) {
+                break;
+            }
+        } else if !is_title(bare) {
+            last = Some(bare);
+        }
+        end += line.len();
+    }
+    // A cut that hides little is not worth a click.
+    match text.len() - end > 200 {
+        true => text[..end].trim_end(),
+        false => text,
+    }
+}
+
+fn ends_a_sentence(line: &str) -> bool {
+    let line = line.trim_end_matches(['*', '_', ')', '"', '`']);
+    line.ends_with(['.', '!', '?'])
+}
+
+/// The title that a long text starts with. `None` when the text is short enough to show whole.
+pub fn title_alone(text: &str) -> Option<&str> {
+    let first = text.trim_start().lines().next()?;
+    (is_title(first) && opening(text).len() < text.trim_end().len()).then_some(first)
+}
+
+/// `# Title`, `## Title`.
+fn is_title(line: &str) -> bool {
+    let words = line.trim_start_matches('#');
+    words.len() < line.len() && words.starts_with(' ')
+}
+
+/// Parts of a long Markdown text: title if any, then what is under it.
+pub fn parts(text: &str) -> Vec<(Option<String>, Vec<Line>)> {
+    let mut parts: Vec<(Option<String>, String)> = vec![(None, String::new())];
+    let mut code = false;
+    for line in text.lines() {
+        code ^= line.trim_start().starts_with("```");
+        if !code && is_title(line.trim()) {
+            let words: Vec<String> = parse_doc(line).iter().map(plain).collect();
+            parts.push((Some(words.join(" ")), String::new()));
+        } else if let Some((_, body)) = parts.last_mut() {
+            body.push_str(line);
+            body.push('\n');
+        }
+    }
+    let parts = parts
+        .into_iter()
+        .map(|(title, body)| (title, parse_doc(&body)));
+    parts
+        .filter(|(title, body)| title.is_some() || !body.is_empty())
+        .collect()
+}
+
+/// `|---|:-:|`: line under the head of a table.
+fn is_rule(line: &str) -> bool {
+    let line = line.trim();
+    line.starts_with('|') && line.contains("--") && line.chars().all(|c| "|-: ".contains(c))
 }
 
 /// First paragraph of a docstring, with the list or the code that follows it. Without the sentences
@@ -352,6 +432,53 @@ mod tests {
             (lines[2].bullet, &lines[2].spans),
             (true, &vec![text("one more")])
         );
+    }
+
+    #[test]
+    fn a_long_text_starts_with_its_first_paragraph() {
+        let rest = "word ".repeat(60);
+        let cut = |start: &str| opening(&format!("{start}\n\n{rest}")).to_owned();
+        for start in [
+            "# Title\n\nFirst\nparagraph.",
+            "# Title\n## Part\nFirst.",
+            "First.",
+            "Three things:\n\n* one\n* two.",
+            "So\n\n`a = b`,\n\nwhich ends (here).",
+        ] {
+            assert_eq!(cut(start), start);
+        }
+        assert_eq!(
+            opening("# Title\n\nFirst.\n\nEnd.\n"),
+            "# Title\n\nFirst.\n\nEnd."
+        );
+        assert_eq!(opening("# Title"), "# Title");
+        assert_eq!(opening(""), "");
+        assert_eq!(
+            title_alone(&format!("# Title\n\nFirst.\n\n{rest}")),
+            Some("# Title")
+        );
+        assert_eq!(title_alone(&format!("First.\n\n{rest}")), None);
+        assert_eq!(title_alone("# Title\n\nFirst."), None);
+    }
+
+    #[test]
+    fn a_table_becomes_a_list() {
+        let lines = parse_doc("Letters:\n| letter | is |\n| --- | :-: |\n| `q` | a prime |\nEnd.");
+        let shown: Vec<(bool, String)> = lines.iter().map(|l| (l.bullet, plain(l))).collect();
+        let row = |text: &str| (true, text.to_owned());
+        assert_eq!(shown[1..3], [row("letter · is"), row("q · a prime")]);
+        assert_eq!((shown.len(), shown[3].1.as_str()), (4, "End."));
+        // Absolute values.
+        assert_eq!(parse_doc("so\n|a| + |b|").len(), 1);
+    }
+
+    #[test]
+    fn a_long_text_is_cut_at_its_titles() {
+        let parts = parts("Start.\n\n# The `abc` part\n\n```\n# code\n```\n## Empty\n#hash");
+        let titles: Vec<Option<&str>> = parts.iter().map(|(t, _)| t.as_deref()).collect();
+        assert_eq!(titles, [None, Some("The abc part"), Some("Empty")]);
+        assert_eq!(parts[0].1[0].spans, [text("Start.")]);
+        assert_eq!(parts[1].1[0].spans, [lean("# code")]);
     }
 
     #[test]

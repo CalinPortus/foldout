@@ -225,6 +225,17 @@ Node, selected by `t`:
 - `source` of any other field goes on while the next line is indented deeper than its first line, inside the type.
 - `source` is absent when the lines hold only an attribute: the declaration was generated from another one.
 
+### Text of a file
+
+- Table `module`: one row for each file of the proof that starts with a text of the author. `name` is `decl.module`, `doc` is Markdown.
+- `doc` holds the `/-! … -/` comments that come before the first declaration, a blank line between two of them.
+- Read on past other comments, `module`, `prelude`, imports, and a line that opens a section without a name.
+- After a `namespace`, a `universe`, an `open` or a `set_option`, a comment can be about a part: keep it only when it starts with a title of the first level, `# `.
+- A comment made of titles alone is left out.
+- Read with `--src` only.
+- The programs show it apart, with a warning: Lean does not check it.
+- An atlas made before this table has none. The programs open it all the same.
+
 ### Twins
 
 - `library_twin` is the `twin` of the graph, library included.

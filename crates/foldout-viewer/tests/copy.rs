@@ -176,6 +176,45 @@ fn each_declaration_has_its_sections_in_order() {
     assert_eq!(titles(&small, "Nat.Prime"), names(&library));
 }
 
+/// The text is about the file: the copy says so, and says when it is cut.
+#[test]
+fn the_text_of_the_file_is_told_apart() {
+    let name = "Primes.exists_prime_factor";
+    let mut f = fixture::small();
+    let module = f.get(name).module.clone();
+    let rest = "More words. ".repeat(40);
+    f.files = vec![(
+        module,
+        format!("# Idea\n\nWhy it works.\n\n## Plan\n\n{rest}"),
+    )];
+    let short = copy(&f, name, only(Section::File, false));
+    let title = format!(
+        "## {}\n\n> # Idea\n>\n> Why it works.\n\n",
+        t(Key::FileTitle)
+    );
+    assert!(short.contains(&title), "{short}");
+    assert!(short.contains(t(Key::FileCut)) && short.contains(t(Key::FileNote)));
+    assert!(!short.contains("Plan"), "{short}");
+    let full = copy(&f, name, only(Section::File, true));
+    assert!(full.contains("> ## Plan\n") && full.contains("More words. More"));
+    assert!(!full.contains(t(Key::FileCut)) && full.contains(t(Key::FileNote)));
+    // Not for the library, nor for a file without a text.
+    f.files[0].0 = "Other".into();
+    assert!(!copy(&f, name, all(true)).contains(t(Key::FileTitle)));
+}
+
+/// Atlases made before the texts of the files.
+#[test]
+fn an_older_atlas_still_opens() {
+    let file = File::new(&fixture::small());
+    let edit = rusqlite::Connection::open(&file.0).unwrap();
+    edit.execute_batch("DROP TABLE module").unwrap();
+    drop(edit);
+    let text = file.copy("Primes.exists_prime_factor", all(true));
+    assert!(text.contains(t(Key::StatementTitle)));
+    assert!(!text.contains(t(Key::FileTitle)));
+}
+
 #[test]
 fn a_twin_outside_mathlib_comes_with_its_library() {
     let name = "Primes.exists_prime_factor";

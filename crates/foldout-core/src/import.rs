@@ -82,6 +82,8 @@ pub struct Report {
     pub roots: Vec<String>,
     pub translated: usize,
     pub with_source: usize,
+    /// Files that start with a text of the author.
+    pub files_with_text: usize,
     /// Helpers merged into their owner.
     pub merged: usize,
     /// Facts the user has to know, one sentence each.
@@ -136,6 +138,7 @@ pub fn import(
         None => Sources::default(),
     };
     report.with_source = sources.texts.iter().flatten().count();
+    report.files_with_text = sources.files.len();
     if sources.without_file > 0 {
         report.warnings.push(format!(
             "{} declarations have no source text: their file is not in the source folder",
@@ -163,6 +166,7 @@ pub fn import(
             folded: &folded,
             metrics: &metrics,
             sources: &sources.texts,
+            files: &sources.files,
             roots: &roots,
             summaries: &summaries,
         },

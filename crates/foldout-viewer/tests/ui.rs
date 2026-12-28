@@ -860,6 +860,32 @@ fn the_full_copy_tells_what_the_panel_tells() {
     assert!(compared > 200, "{compared}");
 }
 
+/// The title of the text of the file, then all of it.
+#[test]
+fn the_text_of_the_file_opens_on_demand() {
+    let dir = Folder::new("file-text");
+    let mut small = fixture::small();
+    let name = "Primes.exists_prime_factor";
+    let module = small.get(name).module.clone();
+    let rest = "Longer. ".repeat(60);
+    let doc = format!("# The idea\n\nWhy it works.\n\n## The plan\n\n{rest}");
+    small.files = vec![(module, doc)];
+    let file = dir.write("small.db", &small);
+    for lang in ["en", "fr"] {
+        let mut ui = Driver::new(lang, Some(&file), false, vec2(1600.0, 3000.0));
+        ui.select(name);
+        assert!(ui.shows(t(Key::FileTitle)) && ui.shows(t(Key::FileNote)));
+        assert!(ui.shows("The idea"));
+        assert!(!ui.shows("Why it works.") && !ui.shows("The plan"));
+        // 2 titles of 3 words with their mark, 3 words, 60 words.
+        let more = i18n::tn(Key::FileMore, 69);
+        ui.click_text(&more);
+        assert!(ui.shows("Why it works.") && ui.shows("The plan"));
+        ui.click_text(t(Key::ShowLess));
+        assert!(!ui.shows("The plan") && ui.shows(&more));
+    }
+}
+
 #[test]
 fn the_language_switch_changes_interface_and_reading() {
     let dir = Folder::new("language");

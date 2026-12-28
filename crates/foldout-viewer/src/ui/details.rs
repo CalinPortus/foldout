@@ -34,6 +34,7 @@ impl Default for Shown {
 struct Whole {
     statement: bool,
     value: bool,
+    file: bool,
     source: bool,
 }
 
@@ -179,6 +180,7 @@ impl DetailsPanel {
             }
             // Each sign has a tooltip.
             Section::Signs => {}
+            Section::File => file(ui, details, &mut self.whole.file),
             Section::Axioms => axioms(ui, details),
             Section::Place => {
                 heading(ui, section);
@@ -419,6 +421,33 @@ fn axiom_warnings(ui: &mut Ui, details: &Details) {
                 ui.add(Label::new(RichText::new(text).color(palette.warning)).wrap());
             });
         });
+    }
+}
+
+/// Text at the top of the file: its title, or its start without one, then all of it on demand.
+/// More would push the reading out of sight.
+fn file(ui: &mut Ui, details: &Details, whole: &mut bool) {
+    heading(ui, Section::File);
+    let text = details.file_doc.as_deref().unwrap_or_default();
+    let start = markup::title_alone(text).unwrap_or_else(|| markup::opening(text));
+    let palette = colors(ui.visuals());
+    ui.add(Label::new(small(t(Key::FileNote), palette).italics()).wrap());
+    for (name, body) in markup::parts(if *whole { text } else { start }) {
+        if let Some(name) = name {
+            ui.add_space(4.0);
+            ui.add(Label::new(title(&name, 14.0)).wrap());
+        }
+        widgets::prose(ui, &body);
+    }
+    if start.len() < text.trim_end().len() {
+        let words = text.split_whitespace().count() as u64;
+        let label = match *whole {
+            true => t(Key::ShowLess).to_owned(),
+            false => tn(Key::FileMore, words),
+        };
+        if ui.link(label).clicked() {
+            *whole = !*whole;
+        }
     }
 }
 
