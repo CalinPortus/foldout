@@ -53,8 +53,11 @@ No Lean, no installation, no network.
 | Covering a tetrahedron with cylinders | `openai/math` | a covering whose bases have a total area below half the smallest shadow |
 | The abc conjecture, OpenAI proof | `openai/math` | the abc conjecture, for all exponents above 1 |
 | Beal's conjecture, OpenAI proof | `openai/math` | two powers that add up to a third, exponents at least 3: the three bases share a prime factor |
+| The abc conjecture, Alpöge and Claude proof, short edition | `lsernau/abc-lean` | the abc conjecture, with a constant for each exponent above 1 |
+| The Riemann hypothesis, Alpöge and Claude proof, short edition | `lsernau/abc-lean` | the zeros of the zeta function, apart from -2, -4, -6 and so on, all have real part 1/2 |
 
-- Mathlib and `openai/math` are under Apache-2.0.
+- Mathlib, `openai/math` and `lsernau/abc-lean` are under Apache-2.0.
+- The two short editions say that no person has read them in full.
 
 ## Architecture
 
@@ -93,7 +96,7 @@ scripts/dist.sh
 
 - Needs the mingw-w64 tools (`x86_64-w64-mingw32-gcc`, `x86_64-w64-mingw32-windres`).
 - Writes `dist/`: programs, sample atlases, licences.
-- `OPENAI_MATH` and `MATHLIB`: folders of the Lean sources, optional. Without them, the atlases hold no source text.
+- `OPENAI_MATH`, `ABC_LEAN` and `MATHLIB`: folders of the Lean sources, optional. Without them, the atlases hold no source text.
 
 ## From a Lean proof to the viewer
 
@@ -229,8 +232,8 @@ From the smallest proof to the largest:
 | abc, OpenAI | ~105 k | 9,833 | yes | yes |
 | Beal, OpenAI | ~176 k | 19,805 | yes | yes |
 | extended Riemann, OpenAI | ~200 k | 16,465 | yes | no |
-| abc, Alpöge, shorter edition | ~131 k | 7,848 | yes | no |
-| Riemann, Alpöge, shorter edition | ~118 k | 6,748 | yes | no |
+| abc, Alpöge, shorter edition | ~131 k | 7,848 | yes | yes |
+| Riemann, Alpöge, shorter edition | ~118 k | 6,748 | yes | yes |
 | Riemann, Alpöge, original | ~17 M | unknown | not tried | no |
 
 - Shorter editions: [`lsernau/abc-lean`](https://github.com/lsernau/abc-lean), rewritten from the 41 statements. Its Riemann proof is not the one of 17 M lines.

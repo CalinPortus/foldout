@@ -53,7 +53,7 @@ One workstation: 16 threads, 15 GB of memory, other programs at work.
 - Threads for the compilation: 8 for abc, 6 for the two others.
 - Extended Riemann: root `riemannHypothesis`. Not in the samples.
 
-Two proofs of [`lsernau/abc-lean`](https://github.com/lsernau/abc-lean), Lean v4.36.0. Not in the samples.
+Two proofs of [`lsernau/abc-lean`](https://github.com/lsernau/abc-lean), Lean v4.36.0. Samples `abc-short` and `riemann-short`.
 
 | | abc | Riemann |
 |---|---|---|

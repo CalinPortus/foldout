@@ -64,6 +64,8 @@ In `../samples`, compressed with `gzip -9n`.
 | `triangular-covering` | a covering of a tetrahedron by triangular cylinders | 261 | 1,431 | 26,446 | 14 s |
 | `abc` | the abc conjecture, OpenAI proof | 12,885 | 8,112 | 601,729 | 206 s |
 | `beal` | Beal's conjecture, OpenAI proof | 26,894 | 10,914 | 1,253,735 | 828 s, libraries not loaded included |
+| `abc-short` | the abc conjecture, short edition of the Alpöge proof | 12,812 | 12,667 | 799,587 | 105 s |
+| `riemann-short` | the Riemann hypothesis, short edition of the Alpöge proof | 11,034 | 12,419 | 694,869 | 125 s elapsed |
 
 - CPU time: user and system, one run, with 9 GB of memory available and other programs at work.
 - `abc` took 143 s to 206 s over four runs, and as long in elapsed time.
@@ -72,7 +74,8 @@ In `../samples`, compressed with `gzip -9n`.
 - Compared with the 34 libraries that OpenAI's repository requires, 23,700 modules read:
   - 311 s of CPU time for `abc`, 388 s elapsed; about 160 s elapsed for each other sample, two at a time;
   - `abc` has 3 twins: `instFactPrimeValNat` in Mathlib, `log2_pos` in PrimeNumberTheoremAnd,
-    `finrank_pos` in Iut. `beal` has 16. The other samples have none.
+    `finrank_pos` in Iut. `beal` has 16. The four small samples have none.
+- `abc-short` and `riemann-short`: Lean v4.36.0, not compared with the 34 libraries. No twin in Mathlib.
 - These libraries were compiled for their statements only:
   - proofs by tactics replaced by `sorry`, with `debug.byAsSorry`;
   - a file is written even when some declarations fail: many libraries target another version of Lean;
@@ -91,6 +94,8 @@ nine-circle          --import OAI.Combinatorics.EuclideanRamsey.NineStatement --
 triangular-covering  --import OAI.Geometry.TriangularCovering.Main --project OAI --root OAI.TriangularCovering.main
 abc                  --import OAI.NumberTheory.ABC.Main --import Mathlib --project OAI --root OAI.NumberTheory.ABC.abc
 beal                 --import OAI.NumberTheory.Beal.Main --import Mathlib --project OAI --root OAI.NumberTheory.Beal.conjecture
+abc-short            --import Theorems.Abc --project Theorems --project New --project Lib --project Definitions --root Theorems.abc
+riemann-short        --import Theorems.Riemann --project Theorems --project New --project Lib --project Definitions --root Theorems.riemannHypothesis
 ```
 
 - Larger run: three Mathlib theorems, 40,811 declarations, 957,994 references, 205 s.
@@ -197,7 +202,7 @@ beal                 --import OAI.NumberTheory.Beal.Main --import Mathlib --proj
 - `unshown` covers the variable of `evt` and `frq` only: not the one of `all` or `ex`, nor an argument of
   the statement.
 - An entry of `hidden` stops `unshown` even when the reading cuts the list of these entries.
-- On `abc`: 233 nodes in 197 trees. On the four other samples: none.
+- On `abc`: 233 nodes in 197 trees. On the four small samples: none.
 
 `hidden` of the tree:
 
@@ -222,7 +227,7 @@ beal                 --import OAI.NumberTheory.Beal.Main --import Mathlib --proj
   - a value with a variable bound inside the formula, when the text does not show that variable.
 - `f` is the constant alone. The text can show the end of it: `⋯.choose` for `Exists.choose`.
 - Two variables of one type are enough for an entry: with `p s : ℕ`, `wt p` hides `s`.
-- On `abc`: 155 trees out of 17,615. On the four other samples together: 15 out of 4,263.
+- On `abc`: 155 trees out of 17,615. On the four small samples together: 15 out of 4,263.
 
 `ops` of the tree:
 

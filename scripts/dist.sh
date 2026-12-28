@@ -3,6 +3,7 @@
 #
 # Usage: scripts/dist.sh [OUTPUT_DIR]
 #   OPENAI_MATH  folder with the Lean files of openai/math (its `lean` folder), optional
+#   ABC_LEAN     folder with the Lean files of lsernau/abc-lean (its `src` folder), optional
 #   MATHLIB      folder of mathlib4, optional
 #   Without them, the atlases hold no source text.
 set -euo pipefail
@@ -24,6 +25,7 @@ cp scripts/README.txt scripts/LISEZ-MOI.txt "$out/"
 cp LICENSE "$out/licences/foldout-Apache-2.0.txt"
 cp THIRD_PARTY.md "$out/licences/THIRD_PARTY.md"
 cp extractor/LICENSE-ATLAS "$out/licences/riemann-proof-atlas-MIT.txt"
+cp scripts/licences/abc-lean-NOTICE.txt scripts/licences/abc-lean-ATTRIBUTION.md "$out/licences/"
 cp crates/foldout-viewer/assets/JuliaMono-LICENSE.txt "$out/licences/JuliaMono-OFL.txt"
 
 # Rust itself and the C runtime linked into the programs.
@@ -111,6 +113,17 @@ sample beal "${OPENAI_MATH:-}" "$openai" \
     --title "fr=La conjecture de Beal, preuve d'OpenAI" \
     --about "Add two powers of positive whole numbers and get a third power, with every exponent at least 3: then the three numbers share a prime factor. With three equal exponents, this gives Fermat's last theorem. Proof written by an AI and published by OpenAI in December 2026. Checked by computer. It reuses a large part of the abc proof." \
     --about "fr=Additionner deux puissances d'entiers strictement positifs et obtenir une troisième puissance, avec trois exposants d'au moins 3 : alors les trois nombres ont un facteur premier commun. Avec trois exposants égaux, on retrouve le dernier théorème de Fermat. Preuve écrite par une IA et publiée par OpenAI en décembre 2026. Vérifiée par ordinateur. Elle réutilise une grande partie de la preuve d'abc."
+abc_lean=https://github.com/lsernau/abc-lean
+sample abc-short "${ABC_LEAN:-}" "$abc_lean" \
+    --title "The abc conjecture, Alpöge and Claude proof, short edition" \
+    --title "fr=La conjecture abc, preuve d'Alpöge et Claude, version courte" \
+    --about "Take two positive whole numbers without a common factor, and their sum c. Multiply together the prime numbers that divide the three numbers, each one once. For every exponent above 1, c is at most a constant times this product raised to that exponent. Proof by Alpöge and others with Claude, rewritten shorter by Luke Sernau with Claude. Checked by computer. The repository says that no person has read it in full." \
+    --about "fr=Prendre deux entiers strictement positifs sans facteur commun, et leur somme c. Multiplier entre eux les nombres premiers qui divisent les trois nombres, chacun une seule fois. Pour tout exposant plus grand que 1, c est au plus égal à ce produit élevé à cet exposant, multiplié par une constante. Preuve d'Alpöge et d'autres avec Claude, réécrite en plus court par Luke Sernau avec Claude. Vérifiée par ordinateur. Le dépôt précise que personne ne l'a lue en entier."
+sample riemann-short "${ABC_LEAN:-}" "$abc_lean" \
+    --title "The Riemann hypothesis, Alpöge and Claude proof, short edition" \
+    --title "fr=L'hypothèse de Riemann, preuve d'Alpöge et Claude, version courte" \
+    --about "The zeta function is tied to the way prime numbers are spread. Apart from the zeros that are known, -2, -4, -6 and so on, all the points where it is zero lie on a single line, the one of real part 1/2. Proof by Alpöge and others with Claude, rewritten shorter by Luke Sernau with Claude. Checked by computer. The repository says that no person has read it in full." \
+    --about "fr=La fonction zêta est liée à la répartition des nombres premiers. En dehors des zéros déjà connus, -2, -4, -6 et ainsi de suite, tous les points où elle s'annule sont sur une même droite, celle de partie réelle 1/2. Preuve d'Alpöge et d'autres avec Claude, réécrite en plus court par Luke Sernau avec Claude. Vérifiée par ordinateur. Le dépôt précise que personne ne l'a lue en entier."
 sample infinite-primes "${MATHLIB:-}" https://github.com/leanprover-community/mathlib4 \
     --title "Infinitely many primes" \
     --title "fr=Une infinité de nombres premiers" \
