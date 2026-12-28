@@ -81,7 +81,7 @@ In `../samples`, compressed with `gzip -9n`.
 - `beal` needs 672 more modules: 786 s. Its extraction takes 993 s elapsed.
 - Elapsed time depends on the disk cache: 12 s when the `.olean` files are in it, up to 6 minutes when
   memory is short.
-- Peak resident memory: 7 GB, most of it `.olean` files mapped from disk.
+- Peak resident memory: 7 to 8 GB, most of it `.olean` files mapped from disk.
 - Imports and roots, one line per sample:
 
 ```
@@ -287,7 +287,7 @@ Names in the tree:
 
 - One Lean version per build. An `.olean` file is readable only by the version that wrote it.
   For a proof in another version: change `lean-toolchain`, rebuild, fix what changed in Lean's API.
-  v4.33.1 and v4.35.0: nothing to fix, `lake test` passes.
+  v4.33.1, v4.35.0 and v4.36.0: nothing to fix, `lake test` passes.
 - The proof must be compiled first. The extractor does not read `.lean` files.
 - The printed text is what Lean shows, not a source that always compiles again:
   - in `stmt` and in the `value` of the declaration, the type of a numeral is always hidden;

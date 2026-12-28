@@ -149,6 +149,7 @@ $FOLDOUT/target/release/foldout import proof.jsonl -o proof.db --src . \
 | v4.33.1 | Riemann, Alpöge: original, ~17 M lines | builds unchanged, own tests pass |
 | v4.34.1 | OpenAI; 41 statements, Alpöge | used for the samples |
 | v4.35.0 | Riemann, Alpöge: [shorter edition](https://github.com/lsernau/grh-lean), ~300 k lines | builds unchanged, own tests pass |
+| v4.36.0 | abc and Riemann, Alpöge: [shorter edition](https://github.com/lsernau/abc-lean) of the 41 statements | builds unchanged, own tests pass, both proofs extracted |
 
 - v4.33.1 and v4.35.0: tried on the extractor's test file only, not on these proofs.
 
@@ -157,7 +158,7 @@ Time and memory:
 | Step | Time | Memory |
 |---|---|---|
 | Lean compilation | abc: about 4 minutes. Extended Riemann: 53 minutes | 8 to 12 GB, of which 1 to 2 GB for Lean itself and the rest cache |
-| extraction | abc: 2 to 6 minutes. Extended Riemann: 15 minutes | up to 7 GB, most of it compiled files mapped from disk |
+| extraction | abc: 2 to 6 minutes. Extended Riemann: 15 minutes | up to 8 GB, most of it compiled files mapped from disk |
 | import | abc: 2 seconds | small |
 
 - The Lean compilation takes most of the time. Lean, compilation and extraction, takes the memory: foldout itself needs little.
@@ -228,7 +229,12 @@ From the smallest proof to the largest:
 | abc, OpenAI | ~105 k | 9,833 | yes | yes |
 | Beal, OpenAI | ~176 k | 19,805 | yes | yes |
 | extended Riemann, OpenAI | ~200 k | 16,465 | yes | no |
-| Riemann, Alpöge | ~17 M | unknown | not tried | no |
+| abc, Alpöge, shorter edition | ~131 k | 7,848 | yes | no |
+| Riemann, Alpöge, shorter edition | ~118 k | 6,748 | yes | no |
+| Riemann, Alpöge, original | ~17 M | unknown | not tried | no |
+
+- Shorter editions: [`lsernau/abc-lean`](https://github.com/lsernau/abc-lean), rewritten from the 41 statements. Its Riemann proof is not the one of 17 M lines.
+- They were compiled, imported and opened in the Windows viewer on 2026-12-28.
 
 ## Prior work
 
@@ -246,7 +252,7 @@ From the smallest proof to the largest:
 ## Risks
 
 - Versions: each proof pins its Lean and Mathlib versions. One extractor build per Lean version.
-- Compilation: Sutherland used 192 cores for the largest proofs. Milestone 3 does not fit on a workstation.
+- Compilation: Sutherland used 192 cores for the largest proofs. The 17 M lines do not fit on a workstation.
 
 ## Decisions
 
@@ -270,6 +276,7 @@ From the smallest proof to the largest:
 - [Riemann Proof Atlas, code and data](https://github.com/ahmadhassant/riemann-proof-atlas)
 - [OpenAI, math](https://github.com/openai/math)
 - [Sutherland, alpoge-anon-claude](https://github.com/AndrewVSutherland/alpoge-anon-claude)
+- [Sernau, abc-lean: shorter edition of the 41 statements](https://github.com/lsernau/abc-lean)
 - [Rubinstein, the 41 Alpöge files](https://www.math.uwaterloo.ca/~mrubinst/alpoge_41_statements/)
 - [OpenAI, extended Riemann: Lean checks](https://dev.to/paullovelace/openai-claims-the-extended-riemann-hypothesis-two-outside-lean-checks-pass-and-what-that-does-not-2o08)
 - [OpenAI, Beal: Lean check](https://www.vlsi.kr/en/openai-beal-conjecture-proof-claim-lean-verification-en/)
