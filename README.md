@@ -192,23 +192,36 @@ Time and memory:
 - A name in a reading opens its declaration. Two possible declarations, or a name written before `:=`: no link.
 - Statements first: short, named, and the weak link of the verification.
 
-| Lean element | Automatic reading | State |
+What foldout puts into words today:
+
+| Part of a step | Example in Lean | Put into words |
 |---|---|---|
-| arguments, hypotheses, conclusion | fixed rules | done |
-| `obtain`, `use`, `rw` | with the proof state; the reason of a choice stays out of reach | later |
-| `simp`, `aesop` | `simp?`, `aesop?`: list of lemmas | later |
-| `ring` | normal forms through `ring_nf` | later |
-| `linarith` | coefficients through `linear_combination` | later |
-| `omega` | unreadable internal certificate | no |
+| statement: what is given, what is claimed | arguments, hypotheses, conclusion | yes |
+| definition: what an object means | `def`, `structure` | yes |
+| proof: why the claim holds | the text after `:= by` | no, shown as Lean code |
+
+- For a proof, a sheet also lists the steps it uses.
+
+What could be done for the proofs. Not started, not decided:
+
+| Command in a proof | What it does | What foldout could show |
+|---|---|---|
+| `obtain`, `use`, `rw` | take an object, give an object, replace an expression by an equal one | the action in one sentence, not the reason for it |
+| `simp`, `aesop` | Lean searches by itself | the theorems it found |
+| `ring`, `linarith` | Lean calculates by itself | the calculation |
+| `omega` | Lean solves a problem on whole numbers by itself | nothing useful: its trace is unreadable |
 
 ## Milestones
 
-| Milestone | Target | Size | State |
-|---|---|---|---|
-| 0 | four small samples | under 3 k lines each | done |
-| 1 | abc, OpenAI | ~105 k | opens: 9,833 steps |
-| 2 | extended Riemann, OpenAI | ~200 k | extracted: 16,465 steps, not in the samples |
-| 3 | Riemann, Alpöge | ~17 M | load |
+From the smallest proof to the largest:
+
+| Proof | Lines of Lean | Steps | Imported into foldout | In the samples |
+|---|---|---|---|---|
+| four small proofs | under 3 k each | under 1 k each | yes | yes |
+| abc, OpenAI | ~105 k | 9,833 | yes | yes |
+| Beal, OpenAI | ~176 k | 19,805 | yes | yes |
+| extended Riemann, OpenAI | ~200 k | 16,465 | yes | no |
+| Riemann, Alpöge | ~17 M | unknown | not tried | no |
 
 ## Prior work
 
