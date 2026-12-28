@@ -562,7 +562,7 @@ fn an_object_is_exported_from_its_definition() {
     // The smallest window: the buttons leave the kind on one row.
     for lang in ["en", "fr"] {
         drop(ui);
-        ui = Driver::new(lang, Some(&file), false, vec2(900.0, 600.0));
+        ui = Driver::new(lang, Some(&file), false, vec2(820.0, 540.0));
         ui.select("Primes.IsThreeMod");
         let screen = Rect::from_min_size(Pos2::ZERO, ui.size);
         let kind = t(Key::KindDefinition);

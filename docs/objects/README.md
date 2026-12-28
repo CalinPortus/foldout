@@ -16,7 +16,9 @@ An object sheet explains one definition of a proof in plain words: what it is, i
 | the plain words, the image | the same |
 
 - Select a definition in the viewer, then "Export object…": one Markdown file with the automatic part.
-  - It holds the results of requests 1 to 7 below, the reading of the definition, and the terms it rests on.
+  - It holds the material of requests 1 to 5 and 7 below, the reading of the definition, and the terms it rests on.
+  - The definitions of the other objects are not in it: export them too.
+  - 90 KB for `Layout`, 600 KB for the largest object of the Beal sample: too long for some AIs.
   - It does not sort the theorems and does not explain them. It is not a sheet yet.
   - Read it, or give it to an AI with this page.
 - The button "Copy entry" gives one step only.
@@ -158,15 +160,17 @@ print(len(theorems), "theorems, missing:", sorted(t for t in theorems if t.remov
 
 ## Tried without the context
 
-On 2026-12-28, three AI agents (Claude) that had not taken part in the first sheet. Each was asked to use its own folder only.
+On 2026-12-28, four AI agents (Claude) that had not taken part in the first sheet. Each was asked to use its own folder only.
 
 | Given | Object | Result |
 |---|---|---|
 | this guide and the atlas | `Layout`, abc | same rules; 78 obvious and 15 less obvious, against 70 and 20 (plus 3 rules) in the sheet above |
 | this guide and the atlas | `Premodule`, abc short edition | a full sheet: 7 rules, 20 obvious, 5 less obvious |
+| the exported file only | `Layout`, abc | same rules; 72 obvious and 18 less obvious; it found that the existence of the price carries most of the proof |
 | names, sizes and links only: no statement, no comment | `Layout`, abc | the object and its rules, most of the ideas; it marked as guesses the exact conditions and the link with the price |
 
-- The guide was corrected after their remarks: they used an earlier version. The new one was not tried again.
+- The guide was corrected after the remarks of the first two: they used an earlier version. The new one was not tried again.
+- The exported file was corrected after its try: conditions of inner structures now go with the rules.
 - For `Layout`, the first agent missed the main point on the price: that proving it exists takes most of the proof. Steps 8 and 9 come from there.
 - The names of this proof are clear (`glue`, `separate`). With names without meaning, the third test would not work as well.
 - These sheets were not compared sentence by sentence with the Lean code.

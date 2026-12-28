@@ -350,6 +350,10 @@ fn grid() -> Fixture {
     add("P.Grid.leg", "def", None);
     add("P.Grid.leg.injective", "theorem", None);
     add("P.Grid.instNonempty", "theorem", None);
+    add("P.Grid.Fast", "inductive", Some(r#"{"binders":[]}"#));
+    let fields = r#"{"binders":[{"n":"bound","cls":"prop"}]}"#;
+    add("P.Grid.Fast.mk", "ctor", Some(fields));
+    add("P.Grid.Fast.bound", "theorem", None);
     // Neighbours: another case, another name with the same start.
     add("P.grid.other", "theorem", None);
     add("P.GridLike", "def", None);
@@ -361,6 +365,8 @@ fn grid() -> Fixture {
         &["*P.Grid", "P.Grid.leg.injective", "P.grid.other"],
     );
     f.link("P.Grid", &["P.Grid.mk"]);
+    f.get("P.Grid.Fast").tag = Some("structure");
+    f.link("P.Grid.Fast", &["P.Grid.Fast.mk"]);
     f.link("P.Grid.mk", &["*P.Grid"]);
     for user in ["P.Grid.cell", "P.Grid.glue", "P.Grid.leg", "P.GridLike"] {
         f.link(user, &["*P.Grid"]);
@@ -395,10 +401,10 @@ fn an_object_is_exported_with_all_that_bears_its_name() {
         inside.map(|(_, name)| *name).collect()
     };
     assert_eq!(of(Key::ObjectParts), ["`cell`"]);
-    assert_eq!(of(Key::ObjectRules), ["`glue`"]);
+    assert_eq!(of(Key::ObjectRules), ["`glue`", "`Fast.bound`"]);
     assert_eq!(
         of(Key::ObjectVocabulary),
-        ["`leg`"],
+        ["`leg`", "`Fast`"],
         "made by Lean: left out"
     );
     assert_eq!(

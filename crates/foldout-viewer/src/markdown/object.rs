@@ -80,7 +80,12 @@ impl Page {
             &object.rules,
             bare,
         );
-        self.pieces(Key::ObjectVocabulary, None, &object.vocabulary, whole);
+        self.pieces(
+            Key::ObjectVocabulary,
+            Some(Key::ObjectVocabularyHint),
+            &object.vocabulary,
+            whole,
+        );
         let mut module = String::new();
         self.pieces(
             Key::ObjectTheorems,

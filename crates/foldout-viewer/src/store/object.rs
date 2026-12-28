@@ -49,7 +49,8 @@ pub struct Piece {
 pub struct Object {
     /// Data that the definition asks for, in the order of the file.
     pub parts: Vec<Piece>,
-    /// Conditions that the definition asks for. Lean lists them as theorems.
+    /// Conditions that the definition asks for, then those of the structures under its name. Lean
+    /// lists them as theorems.
     pub rules: Vec<Piece>,
     /// Definitions stored under its name, the most used first.
     pub vocabulary: Vec<Piece>,
@@ -85,6 +86,10 @@ impl Store {
                 .and_then(|mut s| s.query_map([&first, &last], piece)?.collect()),
         );
         let fields: HashSet<String> = self.fields(id).into_iter().collect();
+        // A structure under its name has conditions too: nobody proves them.
+        let inner = under.iter().filter(|piece| piece.kind.is_type());
+        let inner: HashSet<String> = inner.flat_map(|piece| self.fields(piece.id)).collect();
+        let mut inner_rules = Vec::new();
         let mut object = Object::default();
         for piece in under {
             let full = format!("{owner}.{}", piece.name);
@@ -95,6 +100,7 @@ impl Store {
             match (fields.contains(&full), piece.proved) {
                 (true, true) => object.rules.push(piece),
                 (true, false) => object.parts.push(piece),
+                (false, true) if inner.contains(&full) => inner_rules.push(piece),
                 (false, true) => object.theorems.push(piece),
                 (false, false) if made => {}
                 // What a value of this type can be.
@@ -102,6 +108,7 @@ impl Store {
                 (false, false) => object.vocabulary.push(piece),
             }
         }
+        object.rules.append(&mut inner_rules);
         object
             .vocabulary
             .sort_by_key(|piece| std::cmp::Reverse(piece.serves));
