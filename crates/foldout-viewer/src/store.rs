@@ -827,6 +827,7 @@ impl Store {
     /// - Those of the statement first, in the order in which the reader meets them.
     /// - Then those of their definitions, in the same way.
     /// - A type class is named, not opened: its fields are the plumbing of the algebra.
+    /// - A class that is a property is opened: some proofs state their main steps this way.
     /// - A field is left out: the structure that holds it tells what it is.
     pub fn terms(&self, id: DeclId) -> Terms {
         let mut seen = HashSet::from([id]);
@@ -868,7 +869,7 @@ impl Store {
                     value: None,
                     mentions: Mentions::default(),
                 });
-                if used.kind != Kind::Class {
+                if used.kind != Kind::Class || self.is_property(used.id) {
                     // Known at once: a field must not count as one more term.
                     fields.extend(self.fields(used.id));
                     queue.push_back((used.id, Some(used.id)));
@@ -948,6 +949,11 @@ impl Store {
                     })
                 }),
         )
+    }
+
+    /// `class C (n : ℕ) : Prop`.
+    fn is_property(&self, id: DeclId) -> bool {
+        self.printed(id).trim_end().ends_with(" Prop")
     }
 
     /// Constructors of a type.

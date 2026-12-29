@@ -1439,6 +1439,39 @@ fn terms_come_in_reading_order_without_fields() {
 }
 
 #[test]
+fn a_class_that_is_a_property_is_opened() {
+    let mut f = proof(&[
+        ("P.main", "theorem", None, "theorem P.main : Laws"),
+        ("P.Laws", "inductive", Some("class"), "P.Laws : Prop"),
+        (
+            "P.Laws.mk",
+            "ctor",
+            None,
+            "P.Laws.mk (impossible : ¬Rule) : Laws",
+        ),
+        ("P.Laws.impossible", "theorem", None, "P.Laws.impossible"),
+        ("P.Rule", "def", None, "def P.Rule : Prop"),
+    ]);
+    f.link("P.main", &["*P.Laws"]);
+    f.link("P.Laws", &["P.Laws.mk"]);
+    f.link("P.Laws.mk", &["*P.Laws", "*P.Rule"]);
+    let (_dir, store) = open(&f);
+    let name = |id: DeclId| store.brief(id).unwrap().label.clone();
+    let terms = store.terms(store.meta().roots[0]).list;
+    let terms: Vec<_> = terms
+        .iter()
+        .map(|term| (name(term.id), term.via.map(name)))
+        .collect();
+    assert_eq!(
+        terms,
+        [
+            ("Laws".to_owned(), None),
+            ("Rule".to_owned(), Some("Laws".to_owned())),
+        ]
+    );
+}
+
+#[test]
 fn a_twin_named_by_the_compiler_is_left_out() {
     let mut f = fixture::small();
     f.get("Primes.euclidNumber_pos").twin = Some("Nat.rec._proof_3".into());

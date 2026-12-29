@@ -14,6 +14,7 @@
 - The mark of a step grows with the number of steps that use it.
 - The first link to a step is thicker when the step brings many steps of its own.
 - The tooltip of a step tells how many steps use it.
+- Fixed: a statement grouped in a Lean class was named without the notions it rests on.
 - Fixed: a step used by hundreds of others took hundreds of megabytes of memory in a large graph.
 
 ## 0.1.0
