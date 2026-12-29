@@ -37,6 +37,7 @@ Se repérer
       Si A, alors B : les théorèmes qui relient des énoncés nommés, sans variable.
       Briques : les théorèmes qui ne reposent que sur des définitions et leurs conditions.
       Repose sur : fixer un maximum, pour les étapes qui demandent peu de lecture.
+      Sans les lemmes : les théorèmes seuls, quand l'auteur a fait la différence.
   - Grande marque : beaucoup d'étapes utilisent celle-ci. Lien épais : il apporte beaucoup d'étapes dédiées.
   - Sélectionner une étape : tout ce qu'elle utilise et tout ce qui l'utilise, de proche en proche, ressort,
     sur la carte aussi. Le reste devient pâle. Cliquer dans le vide pour tout revoir.

@@ -642,6 +642,11 @@ pub static CATALOGUE: Catalogue = Catalogue {
             MostHint,
             "Cacher les théorèmes qui reposent sur plus d'étapes : ceux qui restent demandent moins de lecture",
         ),
+        (NoLemma, "Sans les lemmes"),
+        (
+            NoLemmaHint,
+            "Cacher les théorèmes que l'auteur appelle lemmes : souvent de petites étapes intermédiaires",
+        ),
         (CountTheorems, "{n} théorème|{n} théorèmes"),
         (WayPivotal, "Étapes clés"),
         (

@@ -379,6 +379,8 @@ reference! {
     MostNone = "no maximum",
     MostSome = "at most {n}|at most {n}",
     MostHint = "Hide the theorems that rest on more steps: those left take less reading",
+    NoLemma = "Without the lemmas",
+    NoLemmaHint = "Hide the theorems that the author calls lemmas: often small steps on the way",
     CountTheorems = "{n} theorem|{n} theorems",
     WayPivotal = "Key steps",
     WayPivotalHelp = "The crossroads of the proof: the results found most often on the shortest route between two steps.",

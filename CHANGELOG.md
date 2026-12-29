@@ -11,6 +11,7 @@
 - Proof, step by step: one sentence for each step that the author wrote (`obtain`, `use`, `rw` and about a hundred others), with links to the steps it names. The copy has it too.
 - Map beside a large graph: its shape, the part on screen, the steps used the most and the theorems that gather the most steps. Click or drag to move.
 - Lemmas told apart from theorems, when the author wrote `lemma`: in the graph, the sheets, the lists and the copies.
+- Backbone tab: a box to leave out the lemmas.
 - Selecting a step brings out all that it rests on and all that rests on it, on the map too.
 - The mark of a step grows with the number of steps that use it.
 - The first link to a step is thicker when the step brings many steps of its own.

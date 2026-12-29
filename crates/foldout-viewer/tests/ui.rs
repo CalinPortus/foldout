@@ -1469,6 +1469,38 @@ fn the_backbone_sorts_and_filters() {
     assert!(ui.cut.is_empty(), "{:?}", ui.cut);
 }
 
+/// The box is there only when it is of use.
+#[test]
+fn the_backbone_can_hide_the_lemmas() {
+    let dir = Folder::new("lemmas");
+    let mut small = fixture::small();
+    let plain = dir.write("plain.db", &small);
+    let mut ui = Driver::new("fr", Some(&plain), false, LARGE);
+    ui.click_text(t(Key::WayBackbone));
+    assert!(ui.shows("exists_new_prime_factor"));
+    assert!(!ui.shows(t(Key::NoLemma)));
+    // One window at a time: they share the language.
+    drop(ui);
+    small.get("Primes.exists_new_prime_factor").source =
+        Some("lemma exists_new_prime_factor : A := by\n  omega".into());
+    let file = dir.write("lemmas.db", &small);
+    let mut ui = Driver::new("fr", Some(&file), false, LARGE);
+    ui.click_text(t(Key::WayBackbone));
+    let in_list = |ui: &Driver, name: &str| {
+        let left = ui.canvas().left();
+        let mut texts = ui.texts.iter();
+        texts.any(|(text, rect)| rect.left() < left && text.contains(name))
+    };
+    assert!(in_list(&ui, "exists_new_prime_factor"));
+    assert!(in_list(&ui, t(Key::KindLemma)));
+    ui.click_text(t(Key::NoLemma));
+    assert!(!in_list(&ui, "exists_new_prime_factor"));
+    assert!(in_list(&ui, "infinite_prime"));
+    ui.click_text(t(Key::NoLemma));
+    assert!(in_list(&ui, "exists_new_prime_factor"));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+}
+
 /// A file without the trees of the statements cannot tell what a theorem links.
 #[test]
 fn a_file_without_trees_does_not_deny_a_link() {

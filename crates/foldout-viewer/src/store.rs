@@ -18,7 +18,7 @@ use crate::tactics;
 
 mod backbone;
 mod object;
-pub use backbone::{Backbone, Entry, Order, Part};
+pub use backbone::{Backbone, Entry, Limits, Order, Part};
 pub use object::{Object, Piece, USERS_MAX};
 
 pub const FORMAT_VERSION: &str = "1";

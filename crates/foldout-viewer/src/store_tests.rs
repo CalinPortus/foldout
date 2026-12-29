@@ -322,6 +322,47 @@ fn backbone() -> fixture::Fixture {
     f
 }
 
+fn limits(least: u64, most: Option<u64>) -> Limits {
+    Limits {
+        least,
+        most,
+        no_lemma: false,
+    }
+}
+
+#[test]
+fn the_backbone_can_leave_out_the_lemmas() {
+    let dir = Folder::new();
+    let path = dir.file("lemmas.db");
+    let mut f = backbone();
+    f.write(&path);
+    assert!(!Backbone::read(&path).unwrap().has_lemmas());
+    // The main theorem stays, whatever its author calls it.
+    for (name, source) in [
+        ("T.main", "lemma main : 1 = 1 := rfl"),
+        ("T.from_a", "lemma from_a (h : A) : B := h"),
+        ("T.no_name", "/-- A lemma. -/ theorem no_name : 0 < 1 := h"),
+    ] {
+        f.get(name).source = Some(source.into());
+    }
+    let path = dir.file("with.db");
+    f.write(&path);
+    let backbone = Backbone::read(&path).unwrap();
+    assert!(backbone.has_lemmas());
+    let store = Store::open(&path).unwrap();
+    let names = |no_lemma: bool| -> HashSet<String> {
+        let limits = Limits {
+            no_lemma,
+            ..Limits::default()
+        };
+        let list = backbone.list(Part::All, Order::Own, limits);
+        let name = |entry: &Entry| store.brief(entry.id).unwrap().display.clone();
+        list.iter().map(name).collect()
+    };
+    let out: Vec<String> = names(false).difference(&names(true)).cloned().collect();
+    assert_eq!(out, ["T.from_a"]);
+}
+
 #[test]
 fn the_backbone_holds_the_theorems() {
     let dir = Folder::new();
@@ -332,7 +373,7 @@ fn the_backbone_holds_the_theorems() {
     store.meta();
     let list = |part: Part, order: Order, least: u64| {
         let ids: Vec<DeclId> = backbone
-            .list(part, order, least, None)
+            .list(part, order, limits(least, None))
             .iter()
             .map(|e| e.id)
             .collect();
@@ -363,7 +404,7 @@ fn the_backbone_holds_the_theorems() {
     assert_eq!(list(Part::All, Order::Rests, 9), ["main"]);
     assert!(list(Part::Links, Order::Own, 1000).is_empty());
     let alike = |part: Part| {
-        let list = backbone.list(part, Order::Own, 0, None);
+        let list = backbone.list(part, Order::Own, Limits::default());
         list.iter().filter(|entry| entry.alike).count()
     };
     // `deep.end` and `other.end`. `Case.pos` stands alone: the other one is left out.
@@ -380,7 +421,7 @@ fn the_backbone_is_sorted_by_the_count_asked_for() {
     let store = Store::open(&path).unwrap();
     let counts = |order: Order, count: fn(&Brief) -> u64| {
         let ids = backbone
-            .list(Part::All, order, 0, None)
+            .list(Part::All, order, Limits::default())
             .into_iter()
             .map(|e| e.id);
         let counts: Vec<u64> = ids.map(|id| count(&store.brief(id).unwrap())).collect();
@@ -403,15 +444,19 @@ fn the_backbone_leaves_out_what_rests_on_too_much() {
     let store = Store::open(&path).unwrap();
     let under = |id: DeclId| store.brief(id).unwrap().upstream;
     for order in [Order::Own, Order::Serves, Order::Rests] {
-        let all = backbone.list(Part::All, order, 0, None);
+        let all = backbone.list(Part::All, order, Limits::default());
         for most in [0, 1, 2, 5, 1000] {
-            let kept = backbone.list(Part::All, order, 0, Some(most));
+            let kept = backbone.list(Part::All, order, limits(0, Some(most)));
             let kept: Vec<DeclId> = kept.iter().map(|e| e.id).collect();
             let expected = all.iter().map(|e| e.id).filter(|id| under(*id) <= most);
             assert_eq!(kept, expected.collect::<Vec<_>>(), "{order:?} {most}");
         }
     }
-    let count = |least, most| backbone.list(Part::All, Order::Serves, least, most).len();
+    let count = |least, most| {
+        backbone
+            .list(Part::All, Order::Serves, limits(least, most))
+            .len()
+    };
     assert!(count(0, Some(1)) < count(0, None));
     assert!(count(2, Some(1000)) < count(0, Some(1000)), "both limits");
 }
@@ -448,8 +493,16 @@ fn a_file_without_trees_says_so() {
     drop(conn);
     let backbone = Backbone::read(&path).unwrap();
     assert!(!backbone.has_trees);
-    assert!(backbone.list(Part::Links, Order::Own, 0, None).is_empty());
-    assert!(!backbone.list(Part::All, Order::Own, 0, None).is_empty());
+    assert!(
+        backbone
+            .list(Part::Links, Order::Own, Limits::default())
+            .is_empty()
+    );
+    assert!(
+        !backbone
+            .list(Part::All, Order::Own, Limits::default())
+            .is_empty()
+    );
 }
 
 /// Its variables are unknown: each name can be one.

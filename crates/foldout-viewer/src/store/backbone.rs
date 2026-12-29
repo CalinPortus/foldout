@@ -39,6 +39,8 @@ struct Theorem {
     rests: u64,
     links: bool,
     brick: bool,
+    /// The author calls it a lemma, and it is not the main theorem.
+    lemma: bool,
     /// The same for the names with the same last component.
     end: usize,
 }
@@ -71,6 +73,17 @@ pub struct Backbone {
     pub has_trees: bool,
 }
 
+/// What the list leaves out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Limits {
+    /// Least count, the one that sorts the list.
+    pub least: u64,
+    /// Most steps under a theorem: how much there is to read.
+    pub most: Option<u64>,
+    /// Without the lemmas.
+    pub no_lemma: bool,
+}
+
 impl Backbone {
     /// On a connection of its own, for a background thread. Reads every row of `decl`.
     /// A file that cannot be read is an error, never an empty list.
@@ -82,15 +95,26 @@ impl Backbone {
         store.take_fault().map_or(Ok(backbone), Err)
     }
 
-    /// Entries whose count is `least` or more, and that rest on `most` steps or fewer.
-    pub fn list(&self, part: Part, order: Order, least: u64, most: Option<u64>) -> Vec<Entry> {
+    /// Without any, a choice about lemmas is of no use.
+    pub fn has_lemmas(&self) -> bool {
+        self.theorems.iter().any(|theorem| theorem.lemma)
+    }
+
+    pub fn list(&self, part: Part, order: Order, limits: Limits) -> Vec<Entry> {
+        let Limits {
+            least,
+            most,
+            no_lemma,
+        } = limits;
         let kept = |theorem: &&Theorem| {
             let part = match part {
                 Part::All => true,
                 Part::Links => theorem.links,
                 Part::Bricks => theorem.brick,
             };
-            part && theorem.count(order) >= least && most.is_none_or(|most| theorem.rests <= most)
+            part && theorem.count(order) >= least
+                && most.is_none_or(|most| theorem.rests <= most)
+                && !(no_lemma && theorem.lemma)
         };
         let mut list: Vec<&Theorem> = self.theorems.iter().filter(kept).collect();
         list.sort_by_key(|t| {
@@ -128,7 +152,9 @@ impl Store {
         let sql = "SELECT d.id, d.display, d.kind, d.tag, m.dom_size, m.downstream_count,
                           m.upstream_count,
                           CASE WHEN d.kind IN ('theorem', 'ctor', 'inductive')
-                               THEN d.statement_json END
+                               THEN d.statement_json END,
+                          CASE WHEN d.kind = 'theorem' AND NOT d.is_root
+                               AND instr(d.source, 'lemma') THEN d.source END
                    FROM decl d JOIN metric m ON m.decl_id = d.id";
         self.or_note(self.conn.prepare(sql).and_then(|mut s| {
             let mut rows = s.query([])?;
@@ -142,13 +168,14 @@ impl Store {
                     let parsed = json.as_deref().map(serde_json::from_str);
                     parsed.and_then(Result::ok).unwrap_or_default()
                 };
-                match Kind::new(&kind, tag.as_deref()) {
+                let source = optional_text(r, 8)?;
+                match Kind::new(&kind, tag.as_deref()).written(source.as_deref(), &display) {
                     Kind::Structure | Kind::Class => {
                         structures.insert(display, binders_of(&tree()).len());
                     }
                     Kind::Constructor => constructors.push((display, tree())),
                     // An instance may be a proved property.
-                    _ if kind == "theorem" => {
+                    word if kind == "theorem" => {
                         let next = ends.len();
                         let end = names::last_component(&display).to_owned();
                         found.push(Read {
@@ -159,6 +186,7 @@ impl Store {
                                 rests: unsigned(r, 6)?,
                                 links: false,
                                 brick: false,
+                                lemma: word == Kind::Lemma,
                                 end: *ends.entry(end).or_insert(next),
                             },
                             linking: may_link(&tree()),

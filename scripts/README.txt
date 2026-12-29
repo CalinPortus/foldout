@@ -37,6 +37,7 @@ Find your way
       If A, then B: the theorems that link named statements, without variables.
       Bricks: the theorems that rest only on definitions and their conditions.
       Rests on: set a maximum, for the steps that need little reading.
+      Without the lemmas: the theorems alone, when the author made the difference.
   - Large mark: many steps use this one. Thick link: it brings many steps of its own.
   - Select a step: all that it rests on and all that rests on it stands out, on the map too. The rest turns pale.
     Click on an empty place to see everything again.
