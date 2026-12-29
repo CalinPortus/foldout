@@ -1,0 +1,304 @@
+//! Map of the whole unfolded graph, beside the canvas.
+//!
+//! - An unfolded proof is far taller than wide: each direction has its own scale, to fill the map.
+//! - Steps are smaller than a pixel there: they are counted by cell, a full cell is darker.
+//! - The steps used the most are landmarks, drawn over the rest.
+
+use std::sync::Arc;
+
+use eframe::egui::{
+    Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2,
+};
+
+use super::theme::{Colors, Look};
+use super::widgets::kind_mark;
+
+/// Number of landmarks: more would hide the shape.
+const LANDMARKS: usize = 12;
+/// Used by fewer steps, a step is no landmark.
+const LEAST_USERS: u64 = 5;
+/// Height of a cell, in points.
+const CELL: f32 = 2.0;
+/// Largest scale: a small graph is not blown up.
+const SCALE_MAX: f32 = 0.2;
+const PADDING: f32 = 9.0;
+/// The view stays visible, however small it is on the map.
+const VIEW_MIN: f32 = 16.0;
+
+/// A step on the graph, before any camera.
+#[derive(Clone, Copy, Debug)]
+pub struct Spot {
+    pub rect: Rect,
+    pub column: usize,
+    pub users: u64,
+    /// Size of its mark, from 0 to 1.
+    pub fame: f32,
+    pub look: Look,
+}
+
+/// Link wide enough to be drawn: right side of the user, left side of the used, width.
+pub type Branch = (Pos2, Pos2, f32);
+
+struct Drawn {
+    area: Rect,
+    ink: Color32,
+    shapes: Vec<Shape>,
+}
+
+#[derive(Default)]
+pub struct Minimap {
+    spots: Vec<Spot>,
+    branches: Vec<Branch>,
+    bounds: Option<Rect>,
+    /// Indices of `spots`, the least used first: the most used is painted last.
+    landmarks: Vec<usize>,
+    drawn: Option<Drawn>,
+}
+
+/// From the graph to the map.
+#[derive(Clone, Copy, Debug)]
+struct Frame {
+    from: Pos2,
+    to: Pos2,
+    scale: Vec2,
+}
+
+impl Frame {
+    fn new(bounds: Rect, area: Rect) -> Self {
+        let room = area.shrink(PADDING).size().max(Vec2::splat(1.0));
+        let size = bounds.size().max(Vec2::splat(1.0));
+        Self {
+            from: bounds.center(),
+            to: area.center(),
+            scale: (room / size).min(Vec2::splat(SCALE_MAX)),
+        }
+    }
+
+    fn map(&self, p: Pos2) -> Pos2 {
+        self.to + (p - self.from) * self.scale
+    }
+
+    fn graph(&self, p: Pos2) -> Pos2 {
+        self.from + (p - self.to) / self.scale
+    }
+
+    fn rect(&self, rect: Rect) -> Rect {
+        Rect::from_min_max(self.map(rect.min), self.map(rect.max))
+    }
+}
+
+fn radius(fame: f32) -> f32 {
+    2.5 + 3.5 * fame
+}
+
+impl Minimap {
+    pub fn new(spots: Vec<Spot>, branches: Vec<Branch>) -> Self {
+        let mut landmarks: Vec<usize> = (0..spots.len())
+            .filter(|&i| spots[i].users >= LEAST_USERS)
+            .collect();
+        landmarks.sort_by_key(|&i| std::cmp::Reverse(spots[i].users));
+        landmarks.truncate(LANDMARKS);
+        landmarks.reverse();
+        Self {
+            bounds: spots.iter().map(|s| s.rect).reduce(Rect::union),
+            spots,
+            branches,
+            landmarks,
+            drawn: None,
+        }
+    }
+
+    /// Size of the graph.
+    pub fn extent(&self) -> Vec2 {
+        self.bounds.map_or(Vec2::ZERO, |b| b.size())
+    }
+
+    /// Point of the graph under a point of the map, within the graph.
+    pub fn graph(&self, area: Rect, p: Pos2) -> Option<Pos2> {
+        let bounds = self.bounds?;
+        Some(bounds.clamp(Frame::new(bounds, area).graph(p)))
+    }
+
+    /// Landmark under the pointer, the one on top first.
+    pub fn landmark(&self, area: Rect, p: Pos2) -> Option<usize> {
+        let frame = Frame::new(self.bounds?, area);
+        self.landmarks.iter().rev().copied().find(|&i| {
+            let spot = &self.spots[i];
+            frame.map(spot.rect.center()).distance(p) <= radius(spot.fame) + 2.0
+        })
+    }
+
+    /// Step nearest to a point of the map: a click between two steps must not show an empty place.
+    pub fn nearest(&self, area: Rect, p: Pos2) -> Option<usize> {
+        let frame = Frame::new(self.bounds?, area);
+        let far = |i: usize| frame.rect(self.spots[i].rect).distance_sq_to_pos(p);
+        (0..self.spots.len()).min_by(|&a, &b| far(a).total_cmp(&far(b)))
+    }
+
+    /// `view`: part of the graph now on the canvas. `selected`: index of a step.
+    pub fn paint(
+        &mut self,
+        painter: &Painter,
+        palette: &Colors,
+        area: Rect,
+        view: Rect,
+        selected: Option<usize>,
+    ) {
+        painter.rect_filled(area, 0.0, palette.canvas);
+        painter.vline(area.left(), area.y_range(), Stroke::new(1.0, palette.line));
+        let Some(bounds) = self.bounds else { return };
+        let frame = Frame::new(bounds, area);
+        let ink = palette.weak;
+        let fresh = |d: &Drawn| d.area == area && d.ink == ink;
+        if !self.drawn.as_ref().is_some_and(fresh) {
+            let shapes = self.shapes(frame, area, palette);
+            self.drawn = Some(Drawn { area, ink, shapes });
+        }
+        let painter = painter.with_clip_rect(area);
+        if let Some(drawn) = &self.drawn {
+            painter.extend(drawn.shapes.iter().cloned());
+        }
+        for &i in &self.landmarks {
+            let spot = &self.spots[i];
+            let at = frame.map(spot.rect.center());
+            let r = radius(spot.fame);
+            painter.circle_filled(at, r + 1.5, palette.canvas);
+            kind_mark(&painter, at, r, spot.look, palette);
+        }
+        let seen = frame.rect(view);
+        let seen = Rect::from_center_size(seen.center(), seen.size().max(Vec2::splat(VIEW_MIN)));
+        let seen = seen.intersect(area.shrink(1.5));
+        if seen.is_positive() {
+            painter.rect(
+                seen,
+                2.0,
+                palette.accent.gamma_multiply(0.14),
+                Stroke::new(1.5, palette.accent),
+                StrokeKind::Inside,
+            );
+        }
+        if let Some(spot) = selected.and_then(|i| self.spots.get(i)) {
+            let at = frame.map(spot.rect.center());
+            painter.circle(at, 2.5, palette.text, Stroke::new(1.0, palette.canvas));
+        }
+    }
+
+    /// What does not depend on the camera. Kept from one frame to the next.
+    fn shapes(&self, frame: Frame, area: Rect, palette: &Colors) -> Vec<Shape> {
+        let mut out = Vec::new();
+        for (a, b, width) in &self.branches {
+            let (a, b) = (frame.map(*a), frame.map(*b));
+            let middle = (a.x + b.x) / 2.0;
+            let line = vec![a, pos2(middle, a.y), pos2(middle, b.y), b];
+            out.push(Shape::line(line, Stroke::new(*width, palette.edge)));
+        }
+        let rows = (area.height() / CELL).ceil() as usize + 1;
+        let columns = self.spots.iter().map(|s| s.column + 1).max().unwrap_or(0);
+        // Part of each cell that steps cover, and the left and right of the column.
+        let mut cover = vec![0.0f32; rows * columns];
+        let mut sides = vec![(f32::MAX, f32::MIN); columns];
+        for spot in &self.spots {
+            let rect = frame.rect(spot.rect);
+            let side = &mut sides[spot.column];
+            *side = (side.0.min(rect.left()), side.1.max(rect.right()));
+            let (top, bottom) = (rect.top() - area.top(), rect.bottom() - area.top());
+            let first = (top / CELL).max(0.0) as usize;
+            let last = ((bottom / CELL).max(0.0) as usize).min(rows - 1);
+            for row in first..=last {
+                let start = row as f32 * CELL;
+                let part = bottom.min(start + CELL) - top.max(start);
+                cover[spot.column * rows + row] += part.max(0.0) / CELL;
+            }
+        }
+        let mut mesh = Mesh::default();
+        for (column, (left, right)) in sides.into_iter().enumerate() {
+            for row in 0..rows {
+                let part = cover[column * rows + row];
+                if part > 0.0 {
+                    let min = pos2(left, area.top() + row as f32 * CELL);
+                    let size = vec2((right - left).max(1.5), CELL);
+                    // A lone step stays visible.
+                    let color = palette.weak.gamma_multiply(0.35 + 0.5 * part.min(1.0));
+                    mesh.add_colored_rect(Rect::from_min_size(min, size), color);
+                }
+            }
+        }
+        out.push(Shape::Mesh(Arc::new(mesh)));
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const AREA: Rect = Rect::from_min_max(pos2(900.0, 80.0), pos2(1010.0, 700.0));
+
+    fn spot(column: usize, y: f32, users: u64) -> Spot {
+        Spot {
+            rect: Rect::from_min_size(pos2(column as f32 * 270.0, y), vec2(220.0, 46.0)),
+            column,
+            users,
+            fame: 0.5,
+            look: Look::Theorem,
+        }
+    }
+
+    fn tall() -> Minimap {
+        let spots = (0..5000).map(|i| spot(i % 23, i as f32 * 60.0, (i % 700) as u64));
+        Minimap::new(spots.collect(), Vec::new())
+    }
+
+    #[test]
+    fn the_whole_graph_is_on_the_map() {
+        let map = tall();
+        let frame = Frame::new(map.bounds.unwrap(), AREA);
+        for spot in &map.spots {
+            assert!(AREA.contains_rect(frame.rect(spot.rect)));
+        }
+        let drawn = frame.rect(map.bounds.unwrap());
+        assert!(drawn.width() > 80.0 && drawn.height() > 580.0, "{drawn:?}");
+    }
+
+    #[test]
+    fn a_point_of_the_map_leads_to_its_step() {
+        let map = tall();
+        let frame = Frame::new(map.bounds.unwrap(), AREA);
+        for i in [0, 1234, 4999] {
+            let center = map.spots[i].rect.center();
+            let back = map.graph(AREA, frame.map(center)).unwrap();
+            assert!((back - center).length() < 1.0, "{back} {center}");
+            let near = map.nearest(AREA, frame.map(center)).unwrap();
+            assert_eq!(map.spots[near].column, map.spots[i].column);
+        }
+        let outside = map.graph(AREA, pos2(0.0, 0.0)).unwrap();
+        assert!(map.bounds.unwrap().contains(outside));
+    }
+
+    #[test]
+    fn landmarks_are_the_most_used() {
+        let map = Minimap::new(
+            vec![
+                spot(0, 0.0, 0),
+                spot(1, 0.0, 4),
+                spot(1, 900.0, 80),
+                spot(2, 0.0, 9),
+            ],
+            Vec::new(),
+        );
+        assert_eq!(map.landmarks, [3, 2]);
+        let frame = Frame::new(map.bounds.unwrap(), AREA);
+        let at = frame.map(map.spots[2].rect.center());
+        assert_eq!(map.landmark(AREA, at), Some(2));
+        assert_eq!(map.landmark(AREA, AREA.min), None);
+        assert_eq!(tall().landmarks.len(), LANDMARKS);
+    }
+
+    #[test]
+    fn nothing_to_show() {
+        let map = Minimap::default();
+        assert_eq!(map.extent(), Vec2::ZERO);
+        assert!(map.graph(AREA, AREA.center()).is_none());
+        assert!(map.nearest(AREA, AREA.center()).is_none());
+    }
+}

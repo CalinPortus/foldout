@@ -204,6 +204,10 @@ impl Atlas {
             .inner;
         match event {
             Some(Event::Select(id)) => self.select(id),
+            Some(Event::Approach(id)) => {
+                self.select(id);
+                self.canvas.approach(NodeKey::Decl(id));
+            }
             Some(Event::Toggle(key)) => self.toggle(key),
             Some(Event::FoldAll) => self.fold_all(),
             Some(Event::UnfoldAll) => self.unfold_all(),

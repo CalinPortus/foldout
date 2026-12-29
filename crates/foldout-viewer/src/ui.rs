@@ -5,6 +5,7 @@ mod backbone;
 mod canvas;
 mod copy;
 mod details;
+mod minimap;
 mod search;
 mod start;
 mod theme;

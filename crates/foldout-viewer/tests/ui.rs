@@ -473,6 +473,150 @@ fn a_step_is_readable_after_the_whole_proof() {
     }
 }
 
+/// Right part of the canvas, between the band and the strip. As in `Canvas::map_width`.
+fn map_of(ui: &Driver) -> Rect {
+    let canvas = ui.canvas();
+    let width = ((canvas.width() + 4.0) * 0.16).clamp(76.0, 150.0);
+    canvas.with_min_x(canvas.right() - width).shrink(4.0)
+}
+
+/// Full name of the selected step, under its title in the details.
+fn chosen(ui: &Driver) -> String {
+    let details = ui.details();
+    let name = details.iter().find(|text| text.starts_with("Load.Part"));
+    name.expect("a name").replace('\n', "")
+}
+
+/// First place of the map whose tooltip holds this text.
+fn on_map(ui: &mut Driver, text: &str) -> Option<Pos2> {
+    let map = map_of(ui);
+    // The first tooltip takes its time, the next ones follow the pointer.
+    ui.hover(map.right_bottom());
+    let steps = |from: f32, to: f32| {
+        let count = ((to - from) / 6.0) as usize;
+        (0..count).map(move |i| from + 6.0 * i as f32)
+    };
+    for y in steps(map.top(), map.bottom()) {
+        for x in steps(map.left(), map.right()) {
+            ui.frame(vec![Event::PointerMoved(pos2(x, y))]);
+            ui.frame(Vec::new());
+            if ui.shows(text) {
+                return Some(pos2(x, y));
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn the_map_leads_to_a_place_and_to_a_landmark() {
+    let dir = Folder::new("map");
+    let file = dir.write("medium.db", &fixture::large(200, 1200));
+    for (lang, dark) in [("en", false), ("fr", true)] {
+        let mut ui = Driver::new(lang, Some(&file), dark, LARGE);
+        let map = map_of(&ui);
+        ui.hover(map.center());
+        assert!(!ui.shows(t(Key::MapHint)), "a single step needs no map");
+        let unfold = t(Key::BarUnfoldAll);
+        let start = unfold.split('{').next().unwrap();
+        let mut texts = ui.texts.iter().map(|(text, _)| text);
+        let button = texts.find(|text| text.starts_with(start)).unwrap().clone();
+        ui.click_text(&button);
+        let before = chosen(&ui);
+
+        // The wheel works over the map too. Close, a small move of the pointer changes all.
+        let small = ui.placed.len();
+        ui.frame(vec![Event::PointerMoved(map.center())]);
+        for _ in 0..14 {
+            ui.frame(vec![Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: vec2(0.0, 5.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        ui.rest();
+        assert!(ui.placed.len() > small, "names show");
+
+        // A drag moves the view and selects nothing.
+        let seen = |ui: &Driver| {
+            let canvas = ui.canvas();
+            let texts = ui.texts.iter();
+            let texts = texts.filter(|(_, rect)| canvas.contains(rect.center()));
+            texts.map(|(text, _)| text.clone()).collect::<Vec<_>>()
+        };
+        let from = map.center_bottom();
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        ui.frame(vec![Event::PointerMoved(from)]);
+        ui.frame(vec![button(from, true)]);
+        for k in 1..=10 {
+            let at = from.lerp(map.center_top(), k as f32 / 10.0);
+            ui.frame(vec![Event::PointerMoved(at)]);
+        }
+        ui.frame(vec![button(map.center_top(), false)]);
+        ui.rest();
+        assert_eq!(chosen(&ui), before, "a drag selects nothing");
+        let top = seen(&ui);
+        ui.click(map.center_bottom() - vec2(0.0, 2.0));
+        assert_eq!(
+            chosen(&ui),
+            before,
+            "a click beside the marks selects nothing"
+        );
+        assert!(!seen(&ui).is_empty(), "a click shows a step");
+        assert_ne!(seen(&ui), top, "a click moves the view");
+
+        // From far away again.
+        ui.wheel(ui.canvas().center() - vec2(150.0, 0.0), 20);
+        // Away from any tooltip.
+        ui.hover(pos2(2.0, 2.0));
+        assert!(seen(&ui).is_empty(), "too far to read");
+
+        // A landmark says how many steps use it. A click opens it, close enough to read.
+        let words = t(Key::RowUsedBy).split("{n} ").last().unwrap();
+        let at = on_map(&mut ui, words).expect("a landmark");
+        ui.click(at);
+        let name = chosen(&ui);
+        assert_ne!(name, before);
+        assert!(ui.zoom() > 0.7, "{lang}: {}", ui.zoom());
+        assert!(!seen(&ui).is_empty(), "{lang}: readable");
+    }
+}
+
+/// The step brought into view is never under the map.
+#[test]
+fn the_map_hides_no_chosen_step() {
+    let dir = Folder::new("beside");
+    let file = dir.write("medium.db", &fixture::large(200, 1200));
+    for size in [LARGE, vec2(1360.0, 860.0), vec2(1100.0, 700.0)] {
+        let mut ui = Driver::new("en", Some(&file), false, size);
+        let texts = ui.texts.iter().map(|(text, _)| text.clone());
+        let button = texts
+            .into_iter()
+            .find(|t| t.starts_with("Unfold all ("))
+            .unwrap();
+        ui.click_text(&button);
+        for text in ["_4", "_77", "_131"] {
+            ui.search(text);
+            ui.key(KeyCode::Enter, Modifiers::NONE);
+            let full = chosen(&ui);
+            let name = ["Load.Part000.", "Load."]
+                .iter()
+                .find_map(|start| full.strip_prefix(start));
+            let name = name.unwrap().to_owned();
+            let rect = ui.node(&name);
+            let rect = rect.unwrap_or_else(|| panic!("{size}: {name} is out of sight"));
+            assert!(rect.right() < map_of(&ui).left(), "{size}: {name}");
+        }
+    }
+}
+
 /// `FOLDOUT_FILE=abc.db cargo test --release --test ui -- --ignored --nocapture whole_file`.
 #[test]
 #[ignore = "needs a file"]
@@ -2217,4 +2361,21 @@ fn frames_stay_short_on_a_large_file() {
         .iter()
         .filter(|(text, _)| text.contains("Théorème"));
     println!("nodes on screen: {}", nodes.count());
+}
+
+/// Two columns must stay readable: a narrow canvas has no map.
+#[test]
+fn a_narrow_window_has_no_map() {
+    let dir = Folder::new("narrow");
+    let file = dir.write("medium.db", &fixture::large(200, 1200));
+    for (size, expected) in [(vec2(820.0, 540.0), false), (vec2(1360.0, 860.0), true)] {
+        let mut ui = Driver::new("en", Some(&file), false, size);
+        let texts = ui.texts.iter().map(|(text, _)| text.clone());
+        let mut buttons = texts.filter(|t| t.starts_with("Unfold all ("));
+        let button = buttons.next().unwrap();
+        drop(buttons);
+        ui.click_text(&button);
+        ui.hover(map_of(&ui).right_bottom());
+        assert_eq!(ui.shows(t(Key::MapHint)), expected, "{size}");
+    }
 }

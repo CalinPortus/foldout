@@ -134,6 +134,10 @@ reference! {
     LegendTypeShort = "Structure or type",
     LegendLibraryShort = "Library",
     LegendSheets = "Sheets behind: steps of its own, which serve nothing else in this proof. The more sheets, the more steps",
+    LegendUsed = "Large mark: many steps use it",
+    LegendWide = "Thick link: brings many steps of its own. Only the first link to a step is thick",
+    LegendMap = "Map on the right, when the graph is too large and the window wide enough. Marks: the steps used the most. Frame: what you see. Dot: the selected step",
+    MapHint = "All that is unfolded. Click or drag to go there. The marks are the steps used the most among them: click one to open it.",
     LegendBack = "Dashed: a link back to a step already shown",
     LegendMain = "Double border: main theorem",
 

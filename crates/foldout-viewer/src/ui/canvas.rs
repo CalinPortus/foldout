@@ -8,6 +8,7 @@ use eframe::egui::{
     epaint::CubicBezierShape, pos2, vec2,
 };
 
+use super::minimap::{Branch, Minimap, Spot};
 use super::theme::{Colors, Look, colors, small, strong_font};
 use super::widgets::{self, kind_mark, one_row};
 use crate::frame::{self, Camera, Request};
@@ -48,12 +49,20 @@ const TRAIL_ROW: f32 = 36.0;
 /// With more links than that, only two sorts are drawn: the one that places each node, and those
 /// of the selected node and of the one under the pointer. 80,000 curves take 200 ms a frame.
 const EDGES_MAX: usize = 4000;
+/// Links of the selected step drawn at full strength.
+const NEAR_FULL: f32 = 40.0;
 const MOVE_SECONDS: f64 = 0.24;
 /// Room kept around what is brought into view.
 const MARGIN: f32 = 36.0;
+/// Narrower, no map: two columns beside it would not be readable.
+const MAP_CANVAS: f32 = 520.0;
+/// Links drawn on the map: those that bring at least that many steps of their own.
+const MAP_BRANCH: u64 = 30;
 
 pub enum Event {
     Select(DeclId),
+    /// The same, and comes close enough to read it.
+    Approach(DeclId),
     Toggle(NodeKey),
     FoldAll,
     UnfoldAll,
@@ -86,8 +95,39 @@ struct Flight {
     start: f64,
 }
 
+/// What makes a step stand out. In the order of the nodes.
+#[derive(Clone, Copy, Default)]
+struct Weight {
+    /// From the number of steps that use it: size of its mark.
+    fame: f32,
+    /// From the number of steps of its own: width of the link that leads to it.
+    load: f32,
+}
+
+impl Weight {
+    /// On a scale of powers of ten: a few steps are used by hundreds, most by one or two.
+    fn of(brief: &Brief) -> Self {
+        let log = |n: u64| (n.max(1) as f32).log10();
+        Self {
+            fame: (log(brief.used_by) / 3.0).min(1.0).powi(2),
+            load: (log(brief.dom_size) / 4.0).min(1.0),
+        }
+    }
+}
+
+/// Added to the radius of the mark of a step.
+const FAME_RADIUS: f32 = 5.0;
+/// Width of a link, relative to that of a link without weight.
+const LOAD_WIDTH: f32 = 4.0;
+
 pub struct Canvas {
     view: View,
+    weights: Vec<Weight>,
+    /// Steps with a mark larger than the others, the largest last.
+    hubs: Vec<usize>,
+    map: Minimap,
+    /// Width of the map, 0 when the whole graph fits on the canvas.
+    map_width: f32,
     slots: HashMap<NodeKey, Slot>,
     camera: Camera,
     /// Zoom that the reader chose. A smaller one chosen to make room does not last.
@@ -132,6 +172,10 @@ impl Canvas {
     pub fn new(animate: bool, levels: u64) -> Self {
         Self {
             view: View::default(),
+            weights: Vec::new(),
+            hubs: Vec::new(),
+            map: Minimap::default(),
+            map_width: 0.0,
             slots: HashMap::new(),
             camera: Camera {
                 center: Pos2::ZERO,
@@ -156,6 +200,12 @@ impl Canvas {
 
     pub fn aim(&mut self, goal: Goal) {
         self.goal = Some(goal);
+    }
+
+    /// Close enough to read it, however far the reader was.
+    pub fn approach(&mut self, key: NodeKey) {
+        self.zoom = self.zoom.max(ZOOM_AUTO);
+        self.aim(Goal::Show(vec![key]));
     }
 
     pub fn is_still(&self) -> bool {
@@ -207,7 +257,64 @@ impl Canvas {
         }
         self.slots = slots;
         self.view = view;
+        self.weigh(store);
         self.moving = self.animate.then_some(None);
+    }
+
+    /// Weight of each node, and the map.
+    fn weigh(&mut self, store: &Store) {
+        let rect = |node: &Node| {
+            let slot = self.slots[&node.key];
+            Rect::from_min_size(slot.to, slot.size)
+        };
+        let nodes = &self.view.nodes;
+        let mut weights = Vec::with_capacity(nodes.len());
+        let mut spots = Vec::with_capacity(nodes.len());
+        let mut branches: Vec<Branch> = Vec::new();
+        for node in nodes {
+            let brief = match node.key {
+                NodeKey::Decl(id) => store.brief(id),
+                _ => None,
+            };
+            let weight = brief.as_deref().map(Weight::of).unwrap_or_default();
+            spots.push(Spot {
+                rect: rect(node),
+                column: node.column,
+                users: brief.as_ref().map_or(0, |b| b.used_by),
+                fame: weight.fame,
+                look: brief.as_deref().map_or(Look::Library, Look::of),
+            });
+            if let (Some(parent), Some(brief)) = (node.parent, &brief)
+                && brief.dom_size >= MAP_BRANCH
+            {
+                let ends = (
+                    rect(&nodes[parent]).right_center(),
+                    rect(node).left_center(),
+                );
+                branches.push((ends.0, ends.1, 0.5 + 2.0 * weight.load));
+            }
+            weights.push(weight);
+        }
+        self.hubs = (0..nodes.len())
+            .filter(|&i| weights[i].fame > 0.1)
+            .collect();
+        self.hubs
+            .sort_by(|&a, &b| weights[a].fame.total_cmp(&weights[b].fame));
+        self.weights = weights;
+        self.map = Minimap::new(spots, branches);
+    }
+
+    /// The map comes when the canvas cannot hold the graph and the names of its steps.
+    /// Whatever the camera shows: it must not come and go with the wheel.
+    fn map_width(&self, size: Vec2) -> f32 {
+        let free = vec2(size.x, size.y - TOOLBAR - self.strip);
+        let graph = self.map.extent() * ZOOM_NOTES;
+        let fits = graph.x <= free.x && graph.y <= free.y;
+        if fits || size.x < MAP_CANVAS || free.y < 150.0 {
+            0.0
+        } else {
+            (size.x * 0.16).clamp(76.0, 150.0)
+        }
     }
 
     fn bounds(&self, keys: impl Iterator<Item = NodeKey>) -> Option<Rect> {
@@ -217,15 +324,18 @@ impl Canvas {
     }
 
     /// Camera that reaches a goal on a canvas of this size.
-    /// The band at the top and the strip at the bottom are not room for nodes.
+    /// The band at the top, the strip at the bottom and the map are not room for nodes.
     fn target(&self, goal: &Goal, size: Vec2) -> Option<Camera> {
         let band = match goal {
             // The second row must not hide what is brought into view.
             Goal::Show(_) | Goal::Reach(_) if self.narrow => TOOLBAR + TRAIL_ROW,
             _ => TOOLBAR,
         };
-        let free = vec2(size.x, (size.y - band - self.strip).max(60.0));
-        let lift = |zoom: f32| vec2(0.0, (band - self.strip) / 2.0 / zoom);
+        let free = vec2(
+            size.x - self.map_width,
+            (size.y - band - self.strip).max(60.0),
+        );
+        let lift = |zoom: f32| vec2(-self.map_width, band - self.strip) / 2.0 / zoom;
         let from = self.camera.center + lift(self.camera.zoom);
         let camera = self.target_in(goal, free, from)?;
         Some(Camera {
@@ -369,8 +479,17 @@ impl Canvas {
         let palette = colors(ui.visuals());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, palette.canvas);
+        self.map_width = self.map_width(rect.size());
         let progress = self.advance(ui, rect.size());
         self.pan_and_zoom(ui, &response, rect);
+        let band = TOOLBAR + if self.tall_band { TRAIL_ROW } else { 0.0 };
+        // The band at the top, the strip at the bottom and the map hide what is under them.
+        let free = Rect::from_min_max(
+            rect.min + vec2(0.0, band),
+            rect.max - vec2(self.map_width, self.strip),
+        );
+        let map_area = Rect::from_min_max(free.right_top(), pos2(rect.right(), free.bottom()));
+        let mut event = self.use_map(ui, map_area, rect, free, store);
 
         let camera = self.camera;
         let to_screen = |p: Pos2| rect.center() + (p - camera.center) * camera.zoom;
@@ -387,24 +506,27 @@ impl Canvas {
             })
             .collect();
 
-        // The band at the top and the strip at the bottom hide what is under them.
-        let free = Rect::from_min_max(
-            rect.min + vec2(0.0, TOOLBAR + if self.tall_band { TRAIL_ROW } else { 0.0 }),
-            rect.max - vec2(0.0, self.strip),
-        );
         let pointer = response.hover_pos().filter(|p| free.contains(*p));
         let hovered = pointer.and_then(|p| self.hit(p, &boxes, store));
         let selected_key = selected.map(NodeKey::Decl);
         let hovered_key = hovered.map(|(i, _)| self.view.nodes[i].key);
         let crowded = self.view.edges.len() > EDGES_MAX;
+        let is_near = |a: usize, b: usize| {
+            [a, b].iter().any(|&i| {
+                let key = Some(self.view.nodes[i].key);
+                key == selected_key || key == hovered_key
+            })
+        };
+        let near = self.view.edges.iter().filter(|(a, b)| is_near(*a, *b));
+        // Hundreds of links to one step: pale, they show where they go and hide nothing.
+        let strength = (NEAR_FULL / near.count().max(1) as f32).clamp(0.12, 1.0);
         for on_top in [false, true] {
             for &(a, b) in &self.view.edges {
-                let near = [a, b].iter().any(|&i| {
-                    let key = Some(self.view.nodes[i].key);
-                    key == selected_key || key == hovered_key
-                });
+                let near = is_near(a, b);
                 let first = self.view.nodes[b].parent == Some(a);
                 if near == on_top && (near || first || !crowded) {
+                    // The link that places the step stays plain.
+                    let near = near.then_some(if first { 1.0 } else { strength });
                     self.edge(&painter, palette, &boxes, a, b, near);
                 }
             }
@@ -425,11 +547,26 @@ impl Canvas {
             match node.key {
                 NodeKey::Decl(id) => {
                     if let Some(brief) = store.brief(id) {
-                        pen.decl(rect, node, &brief, selected == Some(id));
+                        let fame = self.weights[i].fame;
+                        pen.decl(rect, node, &brief, fame, selected == Some(id));
                     }
                 }
                 NodeKey::Library(_) => pen.library(rect, node),
                 NodeKey::More(_) => pen.more(rect, node),
+            }
+        }
+        // From afar the largest marks spill over the steps around: painted last.
+        if camera.zoom < ZOOM_NAMES {
+            for &i in &self.hubs {
+                let at = far_mark(boxes[i].0, camera.zoom);
+                if painter.clip_rect().expand(20.0).contains(at)
+                    && let NodeKey::Decl(id) = self.view.nodes[i].key
+                    && let Some(brief) = store.brief(id)
+                {
+                    let r = far_radius(camera.zoom, self.weights[i].fame);
+                    painter.circle_filled(at, r + 1.0, palette.canvas);
+                    kind_mark(&painter, at, r, Look::of(&brief), palette);
+                }
             }
         }
         if self.view.nodes.is_empty() {
@@ -447,7 +584,14 @@ impl Canvas {
         painter.rect_filled(band, 0.0, palette.canvas);
         let line = Stroke::new(1.0, palette.line);
         painter.hline(band.x_range(), band.bottom(), line);
-        let mut event = self.toolbar(ui, rect, free, &boxes, selected_key, store);
+        if map_area.is_positive() {
+            let to_graph = |p: Pos2| camera.center + (p - rect.center()) / camera.zoom;
+            let seen = Rect::from_min_max(to_graph(free.min), to_graph(free.max));
+            let at = selected_key.and_then(|key| self.view.index.get(&key).copied());
+            self.map.paint(&painter, palette, map_area, seen, at);
+        }
+        let asked = self.toolbar(ui, rect, free, &boxes, selected_key, store);
+        event = event.or(asked);
         self.strip = legend_strip(&painter, palette, rect);
         if let Some((i, on_marker)) = hovered {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -473,6 +617,61 @@ impl Canvas {
         event
     }
 
+    /// Click or drag on the map: the canvas goes there. Click on a landmark: opens it.
+    fn use_map(
+        &mut self,
+        ui: &Ui,
+        area: Rect,
+        rect: Rect,
+        free: Rect,
+        store: &Store,
+    ) -> Option<Event> {
+        if !area.is_positive() {
+            return None;
+        }
+        let id = ui.scope_id().with("minimap");
+        let response = ui
+            .interact(area, id, Sense::click_and_drag())
+            .on_hover_cursor(CursorIcon::PointingHand);
+        let pointer = response.interact_pointer_pos();
+        let mark = |p: Pos2| match self.view.nodes[self.map.landmark(area, p)?].key {
+            NodeKey::Decl(id) => Some(id),
+            _ => None,
+        };
+        if response.clicked()
+            && let Some(id) = pointer.and_then(mark)
+        {
+            return Some(Event::Approach(id));
+        }
+        let to = if response.clicked() {
+            let spot = pointer.and_then(|p| self.map.nearest(area, p));
+            spot.and_then(|i| self.bounds(std::iter::once(self.view.nodes[i].key)))
+                .map(|rect| rect.center())
+        } else if response.dragged() {
+            pointer.and_then(|p| self.map.graph(area, p))
+        } else {
+            None
+        };
+        let over = response.hover_pos().and_then(mark);
+        let middle = free.center() - rect.center();
+        if let Some(to) = to {
+            self.flight = None;
+            self.camera.center = to - middle / self.camera.zoom;
+        }
+        // Under the pointer there is the map: the middle of the canvas stays still.
+        if response.hovered() && self.wheel(ui, middle) {
+            self.flight = None;
+        }
+        response.on_hover_ui_at_pointer(|ui| match over.and_then(|id| store.brief(id)) {
+            Some(brief) => widgets::brief_tooltip(ui, &brief),
+            None => {
+                ui.set_max_width(260.0);
+                ui.label(t(Key::MapHint));
+            }
+        });
+        None
+    }
+
     fn pan_and_zoom(&mut self, ui: &Ui, response: &Response, rect: Rect) {
         let mut touched = false;
         if response.dragged() {
@@ -481,25 +680,31 @@ impl Canvas {
         }
         // Over the canvas itself, not over the legend or an open window.
         if let Some(pointer) = response.hover_pos() {
-            let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta(), i.zoom_delta()));
-            let factor = pinch * (scroll.y * 0.0022).exp();
-            if factor != 1.0 {
-                let zoom = (self.camera.zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
-                let offset = pointer - rect.center();
-                self.camera.center += offset / self.camera.zoom - offset / zoom;
-                self.camera.zoom = zoom;
-                self.zoom = zoom;
-                touched = true;
-            }
-            if scroll.x != 0.0 {
-                self.camera.center.x -= scroll.x / self.camera.zoom;
-                touched = true;
-            }
+            touched |= self.wheel(ui, pointer - rect.center());
         }
         if touched {
             // The reader takes over.
             self.flight = None;
         }
+    }
+
+    /// Zooms around a place that stays still, given from the centre of the canvas.
+    fn wheel(&mut self, ui: &Ui, still: Vec2) -> bool {
+        let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta(), i.zoom_delta()));
+        let mut touched = false;
+        let factor = pinch * (scroll.y * 0.0022).exp();
+        if factor != 1.0 {
+            let zoom = (self.camera.zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
+            self.camera.center += still / self.camera.zoom - still / zoom;
+            self.camera.zoom = zoom;
+            self.zoom = zoom;
+            touched = true;
+        }
+        if scroll.x != 0.0 {
+            self.camera.center.x -= scroll.x / self.camera.zoom;
+            touched = true;
+        }
+        touched
     }
 
     fn has_marker(&self, node: &Node, store: &Store) -> bool {
@@ -517,6 +722,16 @@ impl Canvas {
             boxes[i].0.right_center().distance(p) <= reach
                 && self.has_marker(&self.view.nodes[i], store)
         });
+        // From afar a large mark is the easiest target, and hides the steps around it.
+        let zoom = self.camera.zoom;
+        let mut hubs = self.hubs.iter().rev().copied();
+        let hub = hubs.find(|&i| {
+            let r = far_radius(zoom, self.weights[i].fame);
+            zoom < ZOOM_NAMES && far_mark(boxes[i].0, zoom).distance(p) <= r
+        });
+        if let Some(i) = hub {
+            return Some((i, false));
+        }
         marker.map(|i| (i, true)).or_else(|| {
             let i = (0..boxes.len()).rev().find(|&i| boxes[i].0.contains(p))?;
             Some((i, false))
@@ -530,12 +745,18 @@ impl Canvas {
         boxes: &[(Rect, f32)],
         a: usize,
         b: usize,
-        near: bool,
+        near: Option<f32>,
     ) {
         let ((from, _), (to, alpha)) = (boxes[a], boxes[b]);
         let zoom = self.camera.zoom;
-        let width = (if near { 2.0 } else { 1.3 }) * zoom.clamp(0.45, 1.3);
-        let color = if near { palette.accent } else { palette.edge };
+        // The link that places a step carries its weight: the others would repeat it.
+        let first = self.view.nodes[b].parent == Some(a);
+        let load = if first { self.weights[b].load } else { 0.0 };
+        let base = 1.3 * (1.0 + (LOAD_WIDTH - 1.0) * load);
+        let width = near.map_or(base, |strength| base.max(1.0 + strength)) * zoom.clamp(0.45, 1.3);
+        let color = near.map_or(palette.edge, |strength| {
+            palette.accent.gamma_multiply(strength)
+        });
         let stroke = Stroke::new(width, color.gamma_multiply(alpha));
         let across = |x: f32| vec2(x * zoom, 0.0);
         let (column_a, column_b) = (self.view.nodes[a].column, self.view.nodes[b].column);
@@ -861,6 +1082,25 @@ fn legend_rows(ui: &mut Ui, palette: &Colors) {
             );
         }
     });
+    row(ui, Key::LegendUsed, &|painter, rect| {
+        let (left, right) = (rect.left_center(), rect.right_center());
+        kind_mark(painter, left + vec2(4.0, 0.0), 3.5, Look::Theorem, palette);
+        kind_mark(painter, right - vec2(8.0, 0.0), 8.0, Look::Theorem, palette);
+    });
+    row(ui, Key::LegendWide, &|painter, rect| {
+        for (y, width) in [(-4.0, 1.3), (3.0, 4.5)] {
+            let line = [rect.left_center(), rect.right_center() - vec2(3.0, 0.0)];
+            let line = line.map(|p| p + vec2(0.0, y));
+            painter.line_segment(line, Stroke::new(width, palette.edge));
+        }
+    });
+    row(ui, Key::LegendMap, &|painter, rect| {
+        let rect = Rect::from_center_size(rect.center(), vec2(9.0, 16.0));
+        painter.rect_filled(rect, 1.0, palette.edge);
+        let seen = Rect::from_center_size(rect.center(), vec2(13.0, 6.0));
+        let stroke = Stroke::new(1.5, palette.accent);
+        painter.rect_stroke(seen, 1.0, stroke, StrokeKind::Middle);
+    });
     row(ui, Key::LegendBack, &|painter, rect| {
         let line = [rect.left_center(), rect.right_center() - vec2(3.0, 0.0)];
         painter.extend(Shape::dashed_line(
@@ -910,6 +1150,17 @@ fn sheets(dom_size: u64) -> u32 {
     }
 }
 
+/// Centre of the mark of a step, too far to read its name.
+fn far_mark(rect: Rect, zoom: f32) -> Pos2 {
+    pos2(rect.left() + 16.0 * zoom, rect.center().y)
+}
+
+fn far_radius(zoom: f32, fame: f32) -> f32 {
+    // Beside a name it stays in its place. Further away it stands out, whatever the zoom.
+    let extra = if zoom < ZOOM_NAMES { 1.0 } else { zoom };
+    (6.5 * zoom).max(2.5) + FAME_RADIUS * fame * extra
+}
+
 struct Pen<'a> {
     painter: &'a Painter,
     palette: &'static Colors,
@@ -952,7 +1203,7 @@ impl Pen<'_> {
         }
     }
 
-    fn decl(&self, rect: Rect, node: &Node, brief: &Brief, selected: bool) {
+    fn decl(&self, rect: Rect, node: &Node, brief: &Brief, fame: f32, selected: bool) {
         let (z, palette) = (self.zoom, self.palette);
         let look = Look::of(brief);
         let color = look.color(palette);
@@ -995,7 +1246,7 @@ impl Pen<'_> {
             kind_mark(
                 self.painter,
                 pos2(rect.left() + 16.0 * z, first),
-                5.5 * z,
+                (5.5 + FAME_RADIUS * fame) * z,
                 look,
                 palette,
             );
@@ -1038,8 +1289,8 @@ impl Pen<'_> {
         } else {
             kind_mark(
                 self.painter,
-                pos2(rect.left() + 16.0 * z, rect.center().y),
-                (6.5 * z).max(2.5),
+                far_mark(rect, z),
+                far_radius(z, fame),
                 look,
                 palette,
             );

@@ -33,6 +33,10 @@ Se repérer
       Si A, alors B : les théorèmes qui relient des énoncés nommés, sans variable.
       Briques : les théorèmes qui ne reposent que sur des définitions et leurs conditions.
       Repose sur : fixer un maximum, pour les étapes qui demandent peu de lecture.
+  - Grande marque : beaucoup d'étapes utilisent celle-ci. Lien épais : il apporte beaucoup d'étapes dédiées.
+  - Carte, à droite d'un grand graphe : cliquer ou glisser dessus pour y aller.
+    Ses marques sont les étapes les plus utilisées : un clic les ouvre. Son point est l'étape sélectionnée.
+    Pas de carte dans une fenêtre étroite : l'élargir, ou cacher les listes avec le bouton ☰.
   - Molette : zoomer. Glisser : se déplacer. Ctrl+F : chercher.
   - Changer de langue : liste en haut à droite.
 

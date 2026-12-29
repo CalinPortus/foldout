@@ -4,6 +4,15 @@
 - The section of a version becomes the text of its GitHub release.
 - Write a line here with each change that a person using foldout can see.
 
+## Unreleased
+
+### Read a proof
+
+- Map beside a large graph: its shape, the part on screen, and the steps used the most. Click or drag to move.
+- The mark of a step grows with the number of steps that use it.
+- The first link to a step is thicker when the step brings many steps of its own.
+- The tooltip of a step tells how many steps use it.
+
 ## 0.1.0
 
 First public version, proof of concept.

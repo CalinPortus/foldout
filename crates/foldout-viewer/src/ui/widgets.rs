@@ -292,6 +292,9 @@ pub fn brief_tooltip(ui: &mut Ui, brief: &Brief) {
     if brief.dom_size > 0 && !brief.is_root {
         ui.label(small(tn(Key::NodeOwnHint, brief.dom_size), colors));
     }
+    if brief.used_by > 0 {
+        ui.label(small(tn(Key::RowUsedBy, brief.used_by), colors));
+    }
     let doc = brief.library_doc.as_deref();
     let doc = doc.map_or_else(Vec::new, markup::first_paragraph);
     if !doc.is_empty() {

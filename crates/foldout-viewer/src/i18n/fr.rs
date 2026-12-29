@@ -208,6 +208,19 @@ pub static CATALOGUE: Catalogue = Catalogue {
             LegendSheets,
             "Feuilles derrière : étapes dédiées, qui ne servent à rien d'autre dans cette preuve. Plus il y a de feuilles, plus ces étapes sont nombreuses",
         ),
+        (LegendUsed, "Grande marque : beaucoup d'étapes l'utilisent"),
+        (
+            LegendWide,
+            "Lien épais : apporte beaucoup d'étapes dédiées. Seul le premier lien vers une étape est épais",
+        ),
+        (
+            LegendMap,
+            "Carte à droite, quand le graphe est trop grand et la fenêtre assez large. Marques : les étapes les plus utilisées. Cadre : ce qui est à l'écran. Point : l'étape sélectionnée",
+        ),
+        (
+            MapHint,
+            "Tout ce qui est déplié. Cliquer ou glisser pour y aller. Les marques sont les étapes affichées les plus utilisées : un clic les ouvre.",
+        ),
         (LegendBack, "Pointillés : lien vers une étape déjà montrée"),
         (LegendMain, "Double bordure : théorème principal"),
         // Details panel

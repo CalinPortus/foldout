@@ -33,6 +33,10 @@ Find your way
       If A, then B: the theorems that link named statements, without variables.
       Bricks: the theorems that rest only on definitions and their conditions.
       Rests on: set a maximum, for the steps that need little reading.
+  - Large mark: many steps use this one. Thick link: it brings many steps of its own.
+  - Map, on the right of a large graph: click or drag on it to go there.
+    Its marks are the steps used the most: a click opens them. Its dot is the selected step.
+    No map in a narrow window: widen it, or hide the lists with the ☰ button.
   - Wheel: zoom. Drag: move. Ctrl+F: search.
   - Change the language: list at the top right.
 
