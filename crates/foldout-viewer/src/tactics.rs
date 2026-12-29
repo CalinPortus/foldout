@@ -63,7 +63,8 @@ struct Step {
 /// `source`: whole text of a theorem, from its comment to the end of its proof.
 pub fn read(source: &str) -> Option<Proof> {
     let text = without_comments(source);
-    let (signature, proof) = text.split_at(start_of_proof(&text)?);
+    let (start, by_fields) = start_of_proof(&text)?;
+    let (signature, proof) = text.split_at(start);
     let mut reader = Reader {
         text: &text,
         locals: HashSet::new(),
@@ -85,9 +86,13 @@ pub fn read(source: &str) -> Option<Proof> {
         return None;
     }
     let steps = match reader.word(&whole) {
+        _ if by_fields => reader.fields(whole, false, signature.contains('↔'))?,
         "by" => reader.block(whole.start + 2..whole.end),
         "calc" => vec![reader.calc(whole.start + 4..whole.end)],
-        _ => vec![reader.expression(whole)],
+        _ => match reader.record(whole.clone(), signature.contains('↔')) {
+            Some(fields) => fields,
+            None => vec![reader.expression(whole)],
+        },
     };
     let mut proof = Proof {
         lines: Vec::new(),
@@ -154,8 +159,8 @@ fn without_comments(source: &str) -> String {
     out
 }
 
-/// Place after the `:=` of a theorem.
-fn start_of_proof(text: &str) -> Option<usize> {
+/// Place after the `:=` of a theorem, or after its `where`: one proof for each field.
+fn start_of_proof(text: &str) -> Option<(usize, bool)> {
     let mut theorem = false;
     // `theorem t : let x := 3; 0 < x := …`: each of these words has its own `:=`.
     let mut inner = 0;
@@ -165,11 +170,10 @@ fn start_of_proof(text: &str) -> Option<usize> {
         } else if LOCAL.iter().any(|word| word_at(text, at, word)) {
             inner += 1;
         } else if word_at(text, at, "where") {
-            // One proof for each field.
-            return None;
+            return (!by_cases(&text[..at])).then_some((at + "where".len(), true));
         } else if text[at..].starts_with(":=") {
             if inner == 0 {
-                return (!by_cases(&text[..at])).then_some(at + 2);
+                return (!by_cases(&text[..at])).then_some((at + 2, false));
             }
             inner -= 1;
         }
@@ -474,6 +478,79 @@ impl<'a> Reader<'a> {
             false => Key::ProofExpression,
         };
         Step::new(say(key, vec![lean(text)]))
+    }
+
+    /// `{ a := x, b := y }`. `None`: anything else between braces, such as a set.
+    fn record(&mut self, range: Range<usize>, sides: bool) -> Option<Vec<Step>> {
+        let range = self.trim(range);
+        let text = &self.text[range.clone()];
+        let whole = text.starts_with('{') && text.ends_with('}') && outside(text).next().is_none();
+        if !whole || text.len() < 2 {
+            return None;
+        }
+        let inside = self.trim(range.start + 1..range.end - 1);
+        if inside.is_empty() {
+            return None;
+        }
+        self.fields(inside, true, sides)
+    }
+
+    /// One proof for each field, one under the other. `commas`: or on one line.
+    /// `None`: where one of them ends is not certain.
+    /// `sides`: the statement is an equivalence. Its fields are `mp` and `mpr`.
+    fn fields(&mut self, range: Range<usize>, commas: bool, sides: bool) -> Option<Vec<Step>> {
+        let all = self.text;
+        let range = self.trim(range);
+        let column = self.column(range.start);
+        let mut starts = vec![range.start];
+        for (at, c) in outside(&all[range.clone()]) {
+            let at = range.start + at;
+            let next = self.trim(at + c.len_utf8()..range.end).start;
+            let below = c == '\n' && next < range.end;
+            if below && self.column(next) < column {
+                return None;
+            }
+            if below && self.column(next) == column || commas && c == ',' {
+                starts.push(next);
+            }
+        }
+        starts.dedup();
+        starts.retain(|&at| at < range.end);
+        let ends = starts.iter().skip(1).copied().chain([range.end]);
+        let fields: Vec<_> = starts.iter().copied().zip(ends).collect();
+        let mut out = Vec::new();
+        for (start, end) in fields {
+            let field = self.trim(start..end);
+            let text = all[field.clone()].trim_end_matches(',').trim_end();
+            let at = find_sign(text, ":=")?;
+            let (head, _) = split_type(text[..at].trim());
+            let (name, given) = head.split_once(char::is_whitespace).unwrap_or((head, ""));
+            // `__ := base` takes fields from elsewhere.
+            let known = !name.is_empty()
+                && !name.starts_with("__")
+                && name.chars().all(|c| in_name(c) || "«»".contains(c));
+            if !known || by_cases(&text[..at]) || find_word(head, "with").is_some() {
+                return None;
+            }
+            // `size := size S`: the second one is a theorem. The first one must not be a link.
+            let label = vec![Span::Text(name.to_owned())];
+            self.name(given);
+            let name = match name {
+                "mp" if sides => say(Key::ProofForward, label),
+                "mpr" if sides => say(Key::ProofBackward, label),
+                _ => say(Key::ProofField, label),
+            };
+            let proof = field.start + at + 2..field.start + text.len();
+            let mut step = Step::new(name);
+            if given.chars().any(char::is_alphanumeric) {
+                step = step.then(say(Key::ProofGiven, vec![lean(given.trim())]));
+            }
+            out.push(match self.record(proof.clone(), false) {
+                Some(below) => step.with(below),
+                None => self.proved(step, proof),
+            });
+        }
+        Some(out)
     }
 
     /// Steps written one under the other, or between `;`.
@@ -1293,7 +1370,6 @@ termination_by n";
             "pos : 0 < n := by simp",
             "def f := 3",
             "theorem t : ∀ n, P n\n  | 0 => a",
-            "theorem t : A ↔ B where\n  mp := f\n  mpr := g",
             "theorem t : ∀ n, P n\n  | 0 => a\n  | n + 1 => have := x; y",
         ] {
             assert!(read(source).is_none(), "{source}");
@@ -1302,6 +1378,59 @@ termination_by n";
             told("theorem t : P := f a"),
             ["The proof is a single expression, with no separate steps: `f a`."]
         );
+    }
+
+    #[test]
+    fn a_proof_field_by_field() {
+        assert_eq!(
+            told(
+                "theorem t : Laws where\n  one := f a\n  two x _ := by\n    intro y\n    simp\n  \
+                 three _ _ := by simp\n  «open» : A := by\n    exact f\n      (n := 3)"
+            ),
+            [
+                "For “one”: It comes from `f a`.",
+                "For “two”: We take `x _`.",
+                "  We take `y`: objects or assumptions of what is to prove.",
+                "  Automatic simplification.",
+                "For “three”: Automatic simplification.",
+                "For “«open»”: `f (n := 3)` gives exactly what is to prove.",
+            ]
+        );
+        assert_eq!(
+            told("theorem t : A ↔ B where\n  mp h := f h\n  mpr := g"),
+            [
+                "From left to right (mp): We take `h`. It comes from `f h`.",
+                "From right to left (mpr): It comes from `g`.",
+            ]
+        );
+        // Between braces, on one line or not, and one inside the other.
+        assert_eq!(
+            told("theorem t : L := { a := f [x, y], b := by simp }"),
+            [
+                "For “a”: It comes from `f [x, y]`.",
+                "For “b”: Automatic simplification.",
+            ]
+        );
+        assert_eq!(
+            told("theorem t : L where\n  small r := {\n    a := f\n    b := g }\n  big := h"),
+            [
+                "For “small”: We take `r`.",
+                "  For “a”: It comes from `f`.",
+                "  For “b”: It comes from `g`.",
+                "For “big”: It comes from `h`.",
+            ]
+        );
+        // Where a field ends is not certain, or it is not a list of fields.
+        for source in [
+            "theorem t : L where\n  a\n    | 0 => x\n    | n + 1 => y\n  b := z",
+            "theorem t : L where a := by\n    have h := x\n    simp\n  b := y",
+        ] {
+            assert!(read(source).is_none(), "{source}");
+        }
+        for source in ["{ base with a := f }", "{x | 0 < x}", "{a, b}"] {
+            let told = told(&format!("theorem t : L := {source}"));
+            assert!(told[0].starts_with("The proof is"), "{told:?}");
+        }
     }
 
     #[test]
