@@ -215,11 +215,11 @@ pub static CATALOGUE: Catalogue = Catalogue {
         ),
         (
             LegendMap,
-            "Carte à droite, quand le graphe est trop grand et la fenêtre assez large. Marques : les étapes les plus utilisées. Cadre : ce qui est à l'écran. Point : l'étape sélectionnée",
+            "Carte à droite, quand le graphe est trop grand et la fenêtre assez large. Marques : les étapes les plus utilisées, et les théorèmes qui rassemblent le plus d'étapes. Cadre : ce qui est à l'écran. Point : l'étape sélectionnée",
         ),
         (
             MapHint,
-            "Tout ce qui est déplié. Cliquer ou glisser pour y aller. Les marques sont les étapes affichées les plus utilisées : un clic les ouvre.",
+            "Tout ce qui est déplié. Cliquer ou glisser pour y aller. Les marques sont les étapes les plus utilisées et les théorèmes qui rassemblent le plus d'étapes : un clic les ouvre.",
         ),
         (LegendBack, "Pointillés : lien vers une étape déjà montrée"),
         (LegendMain, "Double bordure : théorème principal"),

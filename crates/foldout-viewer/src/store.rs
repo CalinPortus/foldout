@@ -1178,6 +1178,24 @@ impl Store {
         self.ids(sql, [id]).first().copied()
     }
 
+    /// Steps that each theorem gathers: its own steps, without its largest part.
+    /// - Large theorems nest, each one a thin cover around the next: the size alone would name
+    ///   the same branch again and again.
+    /// - The roots are left out, and the theorems that gather fewer than `least` steps.
+    pub fn gathered(&self, least: u64) -> HashMap<DeclId, u64> {
+        let sql = "SELECT id, own FROM (
+                     SELECT d.id, m.dom_size - coalesce(
+                       (SELECT max(k.dom_size) + 1 FROM metric k WHERE k.idom = d.id), 0) AS own
+                     FROM metric m JOIN decl d ON d.id = m.decl_id
+                     WHERE d.kind = 'theorem' AND d.is_root = 0 AND m.dom_size >= ?1)
+                   WHERE own >= ?1";
+        let least = i64::try_from(least).unwrap_or(i64::MAX);
+        self.or_note(self.conn.prepare(sql).and_then(|mut s| {
+            s.query_map([least], |r| Ok((r.get(0)?, unsigned(r, 1)?)))?
+                .collect()
+        }))
+    }
+
     /// Shortest path from a root down to `target`, both included.
     /// Walks up from the target: a declaration has fewer users than a root has dependencies.
     pub fn path_from_root(&self, target: DeclId, roots: &[DeclId]) -> Option<Vec<DeclId>> {

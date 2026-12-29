@@ -2,7 +2,8 @@
 //!
 //! - An unfolded proof is far taller than wide: each direction has its own scale, to fill the map.
 //! - Steps are smaller than a pixel there: they are counted by cell, a full cell is darker.
-//! - The steps used the most are landmarks, drawn over the rest.
+//! - Landmarks are drawn over the rest: the steps used the most, and the theorems that gather
+//!   the most steps. The first are mostly definitions, a theorem serves few steps.
 
 use std::sync::Arc;
 
@@ -13,10 +14,13 @@ use eframe::egui::{
 use super::theme::{Colors, Look};
 use super::widgets::kind_mark;
 
-/// Number of landmarks: more would hide the shape.
-const LANDMARKS: usize = 12;
+/// Number of landmarks of each sort: more would hide the shape.
+const MOST_USED: usize = 12;
+const THEOREMS: usize = 6;
 /// Used by fewer steps, a step is no landmark.
 const LEAST_USERS: u64 = 5;
+/// A theorem that gathers fewer steps is no landmark.
+pub const LEAST_GATHERED: u64 = 5;
 /// Height of a cell, in points.
 const CELL: f32 = 2.0;
 /// Largest scale: a small graph is not blown up.
@@ -31,13 +35,20 @@ pub struct Spot {
     pub rect: Rect,
     pub column: usize,
     pub users: u64,
-    /// Size of its mark, from 0 to 1.
-    pub fame: f32,
+    /// Steps that a theorem gathers, see `Store::gathered`. 0 for the rest.
+    pub gathers: u64,
     pub look: Look,
 }
 
 /// Link wide enough to be drawn: right side of the user, left side of the used, width.
 pub type Branch = (Pos2, Pos2, f32);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Landmark {
+    /// Index in `spots`.
+    spot: usize,
+    radius: f32,
+}
 
 struct Drawn {
     area: Rect,
@@ -50,8 +61,8 @@ pub struct Minimap {
     spots: Vec<Spot>,
     branches: Vec<Branch>,
     bounds: Option<Rect>,
-    /// Indices of `spots`, the least used first: the most used is painted last.
-    landmarks: Vec<usize>,
+    /// The last one is painted over the others.
+    landmarks: Vec<Landmark>,
     drawn: Option<Drawn>,
 }
 
@@ -87,18 +98,38 @@ impl Frame {
     }
 }
 
-fn radius(fame: f32) -> f32 {
-    2.5 + 3.5 * fame
+/// On a scale of powers of ten, `full` or more for the largest mark.
+fn radius(count: u64, full: f32) -> f32 {
+    3.0 + 3.0 * ((count.max(1) as f32).log10() / full).min(1.0)
+}
+
+/// The largest ones, the smallest first.
+fn largest(spots: &[Spot], count: fn(&Spot) -> u64, least: u64, most: usize) -> Vec<usize> {
+    let mut found: Vec<usize> = (0..spots.len())
+        .filter(|&i| count(&spots[i]) >= least)
+        .collect();
+    found.sort_by_key(|&i| std::cmp::Reverse(count(&spots[i])));
+    found.truncate(most);
+    found.reverse();
+    found
 }
 
 impl Minimap {
     pub fn new(spots: Vec<Spot>, branches: Vec<Branch>) -> Self {
-        let mut landmarks: Vec<usize> = (0..spots.len())
-            .filter(|&i| spots[i].users >= LEAST_USERS)
+        let theorems = largest(&spots, |s| s.gathers, LEAST_GATHERED, THEOREMS);
+        let used = largest(&spots, |s| s.users, LEAST_USERS, MOST_USED);
+        let used = used.into_iter().filter(|i| !theorems.contains(i));
+        let mut landmarks: Vec<Landmark> = used
+            .map(|spot| Landmark {
+                spot,
+                radius: radius(spots[spot].users, 3.0),
+            })
             .collect();
-        landmarks.sort_by_key(|&i| std::cmp::Reverse(spots[i].users));
-        landmarks.truncate(LANDMARKS);
-        landmarks.reverse();
+        // Fewer, and in the thick of the most used steps: over them.
+        landmarks.extend(theorems.iter().map(|&spot| Landmark {
+            spot,
+            radius: radius(spots[spot].gathers, 4.0),
+        }));
         Self {
             bounds: spots.iter().map(|s| s.rect).reduce(Rect::union),
             spots,
@@ -122,10 +153,11 @@ impl Minimap {
     /// Landmark under the pointer, the one on top first.
     pub fn landmark(&self, area: Rect, p: Pos2) -> Option<usize> {
         let frame = Frame::new(self.bounds?, area);
-        self.landmarks.iter().rev().copied().find(|&i| {
-            let spot = &self.spots[i];
-            frame.map(spot.rect.center()).distance(p) <= radius(spot.fame) + 2.0
-        })
+        let mark = self.landmarks.iter().rev().find(|mark| {
+            let at = frame.map(self.spots[mark.spot].rect.center());
+            at.distance(p) <= mark.radius + 2.0
+        })?;
+        Some(mark.spot)
     }
 
     /// Step nearest to a point of the map: a click between two steps must not show an empty place.
@@ -158,10 +190,9 @@ impl Minimap {
         if let Some(drawn) = &self.drawn {
             painter.extend(drawn.shapes.iter().cloned());
         }
-        for &i in &self.landmarks {
-            let spot = &self.spots[i];
+        for &Landmark { spot, radius: r } in &self.landmarks {
+            let spot = &self.spots[spot];
             let at = frame.map(spot.rect.center());
-            let r = radius(spot.fame);
             painter.circle_filled(at, r + 1.5, palette.canvas);
             kind_mark(&painter, at, r, spot.look, palette);
         }
@@ -239,7 +270,7 @@ mod tests {
             rect: Rect::from_min_size(pos2(column as f32 * 270.0, y), vec2(220.0, 46.0)),
             column,
             users,
-            fame: 0.5,
+            gathers: 0,
             look: Look::Theorem,
         }
     }
@@ -286,12 +317,25 @@ mod tests {
             ],
             Vec::new(),
         );
-        assert_eq!(map.landmarks, [3, 2]);
+        let marks = |map: &Minimap| map.landmarks.iter().map(|m| m.spot).collect::<Vec<_>>();
+        assert_eq!(marks(&map), [3, 2]);
         let frame = Frame::new(map.bounds.unwrap(), AREA);
         let at = frame.map(map.spots[2].rect.center());
         assert_eq!(map.landmark(AREA, at), Some(2));
         assert_eq!(map.landmark(AREA, AREA.min), None);
-        assert_eq!(tall().landmarks.len(), LANDMARKS);
+        assert_eq!(tall().landmarks.len(), MOST_USED);
+
+        // Theorems have their own places, and are painted last. One mark for each step.
+        let mut spots: Vec<Spot> = (0..40).map(|i| spot(i, 0.0, 10 + i as u64)).collect();
+        for (i, spot) in spots.iter_mut().enumerate().skip(30) {
+            spot.gathers = 100 - i as u64;
+        }
+        let map = Minimap::new(spots, Vec::new());
+        assert_eq!(
+            marks(&map)[marks(&map).len() - THEOREMS..],
+            [35, 34, 33, 32, 31, 30]
+        );
+        assert_eq!(marks(&map).len(), MOST_USED);
     }
 
     #[test]

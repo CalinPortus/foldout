@@ -1484,3 +1484,34 @@ fn a_term_gives_the_short_value_that_its_reading_leaves_out() {
         .collect();
     assert_eq!(values, [Some("√2 + 1"), None, None, None]);
 }
+
+/// A theorem that only wraps a larger one gathers nothing.
+#[test]
+fn a_cover_gathers_nothing() {
+    let dir = Folder::new();
+    let path = dir.file("nested.db");
+    let mut f = fixture::Fixture::new("Nested");
+    let leaves: Vec<String> = (0..8).map(|i| format!("N.leaf_{i}")).collect();
+    let steps = ["N.main", "N.cover", "N.core"];
+    for name in steps.into_iter().chain(leaves.iter().map(String::as_str)) {
+        f.add(fixture::Decl {
+            name: name.into(),
+            kind: "theorem",
+            root: name == "N.main",
+            ..fixture::Decl::default()
+        });
+    }
+    f.link("N.main", &["N.cover"]);
+    f.link("N.cover", &["N.core"]);
+    f.link(
+        "N.core",
+        &leaves.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    f.write(&path);
+    let store = Store::open(&path).unwrap();
+    let core = store.find("N.core").unwrap();
+    // Eight steps of its own, without the largest one.
+    assert_eq!(store.gathered(5), HashMap::from([(core, 7)]));
+    assert_eq!(store.gathered(8), HashMap::new());
+    assert_eq!(store.take_fault(), None);
+}

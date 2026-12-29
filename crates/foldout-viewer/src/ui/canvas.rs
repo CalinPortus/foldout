@@ -126,6 +126,8 @@ pub struct Canvas {
     /// Steps with a mark larger than the others, the largest last.
     hubs: Vec<usize>,
     map: Minimap,
+    /// Steps that the theorems bring together.
+    gathered: HashMap<DeclId, u64>,
     /// Width of the map, 0 when the whole graph fits on the canvas.
     map_width: f32,
     slots: HashMap<NodeKey, Slot>,
@@ -169,12 +171,13 @@ fn size_of(key: NodeKey, store: &Store) -> Vec2 {
 }
 
 impl Canvas {
-    pub fn new(animate: bool, levels: u64) -> Self {
+    pub fn new(animate: bool, levels: u64, gathered: HashMap<DeclId, u64>) -> Self {
         Self {
             view: View::default(),
             weights: Vec::new(),
             hubs: Vec::new(),
             map: Minimap::default(),
+            gathered,
             map_width: 0.0,
             slots: HashMap::new(),
             camera: Camera {
@@ -281,7 +284,10 @@ impl Canvas {
                 rect: rect(node),
                 column: node.column,
                 users: brief.as_ref().map_or(0, |b| b.used_by),
-                fame: weight.fame,
+                gathers: match node.key {
+                    NodeKey::Decl(id) => self.gathered.get(&id).copied().unwrap_or(0),
+                    _ => 0,
+                },
                 look: brief.as_deref().map_or(Look::Library, Look::of),
             });
             if let (Some(parent), Some(brief)) = (node.parent, &brief)

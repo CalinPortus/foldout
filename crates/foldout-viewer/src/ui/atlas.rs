@@ -6,6 +6,7 @@ use eframe::egui::{self, CentralPanel, Frame, Panel, Ui};
 
 use super::canvas::{Canvas, Event, Goal, group_of};
 use super::details::DetailsPanel;
+use super::minimap::LEAST_GATHERED;
 use super::search::Search;
 use super::ways::Ways;
 use crate::markdown::Export;
@@ -36,7 +37,11 @@ impl Atlas {
             unfolding: Unfolding::new(&meta.roots),
             history: History::default(),
             selected: None,
-            canvas: Canvas::new(animate, store.levels(&meta.roots)),
+            canvas: Canvas::new(
+                animate,
+                store.levels(&meta.roots),
+                store.gathered(LEAST_GATHERED),
+            ),
             details: DetailsPanel::default(),
             ways: Ways::new(&store, &meta.roots),
             search: Search::default(),
