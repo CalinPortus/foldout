@@ -1,6 +1,9 @@
 # Reading a proof from its map
 
-Observation made on 2026-12-29, on two proofs of [`openai/math`](https://github.com/openai/math): Beal and extended Riemann.
+Observations made on 2026-12-29:
+
+- main objects, on two proofs of [`openai/math`](https://github.com/openai/math): Beal and extended Riemann;
+- shape of the whole, on a third proof: [resolution of singularities](#the-shape-drawers-or-workbench), characteristic zero.
 
 ## Short answer
 
@@ -9,6 +12,7 @@ Observation made on 2026-12-29, on two proofs of [`openai/math`](https://github.
 - These six objects and what rests on them make 43 % of the steps. With the whole proof that the price exists: 63 %.
 - The papers define most of these objects, often under another name.
 - The map also showed two parts that the papers read here do not describe.
+- Two proofs can have different shapes, and the shape shows on the map before any reading.
 
 ## What was done
 
@@ -73,6 +77,48 @@ Steps 1 to 4 were done by the reader. Step 5 was done by an AI agent, Claude Opu
 - The comments of the code place `Beal.Klein` in the exclusion of the exponents (3, 4, 7).
 - OpenAI says that the Lean proof of Beal is not the one of the paper: [note](https://github.com/openai/math/blob/main/lean/docs/385.md).
 
+## The shape: drawers or workbench
+
+Third proof: [resolution of singularities](https://github.com/CBirkbeck/resolutionOfSingularities), characteristic zero, 8,475 steps. Its code holds no comment.
+
+What the reader saw, from the marks, their proportion and their place:
+
+- the shape differs from the other proofs, which look like drawers, one inside the other;
+- the definitions and the structures are close to the final theorem, and serve again several times.
+
+The count agrees. For each proof, the 20 definitions or structures that serve the most steps. Depth: number of links from the final theorem, by the shortest way. Middle value each time.
+
+| Proof | Depth of these 20 | Depth of a step | The 20 used the most directly: steps that use each one |
+|---|---|---|---|
+| singularities | 3 | 10 | 10 % |
+| Beal, OpenAI | 4.5 | 7 | 4 % |
+| extended Riemann, OpenAI | 5 | 10 | 5 % |
+| Riemann, shorter edition | 9 | 13 | 9 % |
+| abc, OpenAI | 9 | 11 | 3 % |
+| abc, shorter edition | 14 | 21 | 7 % |
+
+- **Drawers**: abc. One step holds 87 % of the proof, inside it another holds 76 %, then 69 %, 59 %, 35 %. The vocabulary lies deep.
+- **Workbench**: singularities. The tools lie on top, and each part comes to use them. 1,507 steps use `MarkedTriple` directly.
+- The two shapes mix: singularities has drawers too, 53 %, 33 %, then 17 %.
+
+The theorems that the reader picked out give the plan:
+
+| Theorem | Steps of its own | Role, from its statement |
+|---|---|---|
+| `strongResolution…_holds` | 8,441 | the full result |
+| `strongResolution…_of_princAlg` | 808 | from the method to the result |
+| `correct_kollarRules` | 4,476 | the method is correct |
+| `OrderRedBody.isOrderRedSpec_mainFunctor` | 1,410 | rule `orderRed` |
+| `MaxOrderRed.isMaxOrderRedSpec_orderRedAlg` | 790 | rule `maxOrderRed` |
+
+The last two lean on each other, like the steps of a staircase:
+
+- `orderRed` up to dimension n uses `maxOrderRed` in the dimensions below n;
+- `maxOrderRed` up to dimension n uses `orderRed` up to n.
+
+- This is written in the statements. The third rule, `divisorRed`, takes part in it too.
+- That the staircase explains why the same tools come back is a reading made by the agent, not a count.
+
 ## One idea in several places
 
 `Tensor.Layout`, `View` and `Cone.Env` are families of relations of the same form: two objects are the same, seen from a site or from a sector.
@@ -82,12 +128,14 @@ Steps 1 to 4 were done by the reader. Step 5 was done by an AI agent, Claude Opu
 
 ## Limits
 
-- One reader, two proofs. This is an observation, not a blind test.
-- The names were on screen, and the reader knew `Layout` and `Price` from the abc proof.
+- One reader, three proofs. These are observations, not a blind test.
+- For Beal and Riemann, the names were on screen, and the reader knew `Layout` and `Price` from the abc proof.
 - The definitions were compared. The papers were not read in full.
 - OpenAI lists four papers with the Beal proof. Three were searched.
+- Singularities: no paper was compared. Only the atlas and the statements were read.
+- "Drawers" and "workbench" are images, not classes with a limit.
 - The map shows what serves a lot. It does not show why, nor what is hard.
-- A second AI agent checked about 45 claims of this page against the code and the papers: 4 false and 6 too strong, corrected since.
+- A second AI agent checked about 45 claims on Beal and Riemann against the code and the papers: 4 false and 6 too strong, corrected since. The part on singularities did not get this check.
 - No mathematician has reviewed this page.
 
 ## See also

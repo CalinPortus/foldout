@@ -70,10 +70,12 @@ Resolution of singularities: replace a shape that has points or crossings by a s
 
 - No change to foldout was needed.
 - Without a comment, only the names and the statements speak.
-- They still draw a path: `weakResolution…` rests on `strongResolution…`. More than half of the steps serve `kollarRules_correct` alone.
+- **By eye, again.** The person saw another shape: definitions close to the final theorem, used again and again. The count agrees: [drawers or workbench](research/map-reading.md#the-shape-drawers-or-workbench).
+- The names still draw a path: `weakResolution…` rests on `strongResolution…`. More than half of the steps serve `kollarRules_correct` alone.
 - Two of the structures that serve the most steps: `MarkedTriple`, used directly by 1,507 steps, and `BlowupSeq`, a sequence of blow-ups.
 - A blow-up is the operation that opens a singular point.
-- This is a first look at the names. No paper was compared, no specialist asked.
+- The method goes up by dimension, like a staircase: two of its rules lean on each other. This is written in the statements.
+- No paper was compared, no specialist asked. The third stage of the method above is missing here.
 - The file is not in the samples: no licence was found for this code.
 
 ## Trust
