@@ -1,6 +1,8 @@
 # `Layout` and `Price`: the grid and the measure
 
 - Proof: the abc conjecture, OpenAI. Sample `abc`.
+- Both objects come from OpenAI: they are in its Lean code, and in its paper [Arithmetic tensor geometry](https://github.com/openai/math/blob/main/preprints/Arithmetic-tensor-geometry-December-11-2026/paper.pdf) under other names.
+- This sheet discovers nothing. It was written from the Lean code and its comments alone, then compared with the paper: see [With the paper](#with-the-paper).
 - Search the names in `code` in the viewer, with Ctrl+F.
 - The menu is an image chosen for this sheet. It is not in the proof.
 - How to make such a sheet: [Object sheets](README.md).
@@ -184,6 +186,36 @@ Whose statement names the price described here: 179.
 
 - Half take 7 lines or less. A single one exceeds 50 lines.
 - This sheet names only a part of them.
+
+## With the paper
+
+Order of the work:
+
+1. Observe: pick `Layout` in the atlas, read its rules and its theorems. The paper was not opened.
+2. Write the sheet, then a longer one with the formulas, in French, not published here.
+3. Check: compare the longer one with [the paper](https://github.com/openai/math/blob/main/preprints/Arithmetic-tensor-geometry-December-11-2026/paper.pdf) of 11 December 2026, part by part.
+
+| In the code | In the paper | Match |
+|---|---|---|
+| `Layout` | "format" of a "placed tensor" | the placement without the entries, more abstract in the code |
+| `Price` | "tensor functional" | same rules, more general in the code |
+
+Found from the code, and present in the paper:
+
+- the rules of the price, the cost of a wire and of a label, up to the choice of the logarithm;
+- the formula of the width;
+- the end of the argument for the existence of the price: compress twice, then reach a contradiction.
+
+Missed, and explained by the paper:
+
+- why the existence is hard: the rule of sums, not the cost of the wires;
+- one of the prices, the "cold" one, gives a notion already known: a spectral point of Strassen;
+- there are two families of prices, exact and modular.
+
+Different: the paper and the code do not prove the existence by the same route. The sheet follows the code.
+
+- The comparison was made by AI agents, then checked by others. No specialist has reviewed it.
+- The appendices of the paper were only skimmed.
 
 ## Reliability
 

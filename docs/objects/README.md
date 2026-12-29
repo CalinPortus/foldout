@@ -41,6 +41,7 @@ Needed: an atlas (`.db`) that holds the source text. For the requests, a tool th
 8. Find the main results with requests 6 and 7. For each: what it says, and what it does not say.
    - Look for a theorem that says such an object exists. It does not always name the object in its statement: follow the links, request 9.
 9. Compare each sentence with its Lean statement. Have someone else, or another AI, do it again.
+10. Search the paper of the authors, when there is one. Say where the object comes from, what the paper confirms and what the sheet missed.
 
 - The size of a proof does not tell whether a theorem is obvious: use it to choose what to read first.
 - The limit between obvious and less obvious is a judgement. Two readers do not get the same numbers.
@@ -171,7 +172,7 @@ On 2026-12-28, four AI agents (Claude) that had not taken part in the first shee
 
 - The guide was corrected after the remarks of the first two: they used an earlier version. The new one was not tried again.
 - The exported file was corrected after its try: conditions of inner structures now go with the rules.
-- For `Layout`, the first agent missed the main point on the price: that proving it exists takes most of the proof. Steps 8 and 9 come from there.
+- For `Layout`, the first agent missed the main point on the price: that proving it exists takes most of the proof. Steps 8 and 9 come from there. Step 10 was added on 2026-12-29.
 - The names of this proof are clear (`glue`, `separate`). With names without meaning, the third test would not work as well.
 - These sheets were not compared sentence by sentence with the Lean code.
 - No person without help has tried it.
