@@ -11,7 +11,7 @@
 - Proof, step by step: one sentence for each step that the author wrote (`obtain`, `use`, `rw` and about a hundred others), with links to the steps it names. The copy has it too.
 - A proof field by field (`where`) is read too: one part for each thing to prove.
 - Follow the references: when a proof is one line that names another step, show the proof of that step in place. An option, three proofs at most. The full copy does it too.
-- Search in the comments of the steps, in a second list of the search window, with the words found brought out.
+- Search in the comments of the steps and in the explanations at the top of the files: two more lists in the search window, with the words found brought out.
 - Tooltips written for foldout, in English and in French, on nearly a hundred signs, those of the language included (`→`, `∀`, `↦`).
 - Map beside a large graph: its shape, the part on screen, the steps used the most and the theorems that gather the most steps. Click or drag to move.
 - Lemmas told apart from theorems, when the author wrote `lemma`: in the graph, the sheets, the lists and the copies.

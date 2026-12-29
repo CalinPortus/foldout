@@ -1766,6 +1766,16 @@ fn the_search_reads_the_comments() {
         });
     }
     f.link("T.main", &["T.step1", "T.step2", "T.width_pos"]);
+    f.add(fixture::Decl {
+        name: "T.small".into(),
+        kind: "theorem",
+        ..fixture::Decl::default()
+    });
+    f.link("T.step1", &["T.small"]);
+    for name in ["T.step1", "T.small"] {
+        f.get(name).module = "T.Birds".into();
+    }
+    f.files = vec![("T.Birds".into(), "# Birds\n\nWhy pigeons matter.".into())];
     let file = dir.write("comments.db", &f);
     let mut ui = Driver::new("en", Some(&file), false, LARGE);
     // No name fits: the comments come up alone, the whole word first.
@@ -1790,6 +1800,18 @@ fn the_search_reads_the_comments() {
     assert!(ui.selected("T.step2"));
     // The choice does not stay for the next search.
     ui.search("width");
+    ui.key(KeyCode::Enter, Modifiers::NONE);
+    assert!(ui.selected("T.width_pos"));
+    // The text of a file opens its heaviest step. Tab goes round the three lists.
+    ui.select("T.main");
+    ui.search("pigeons");
+    assert!(ui.shows("In the files (1)") && ui.shows("Why pigeons matter."));
+    ui.key(KeyCode::Enter, Modifiers::NONE);
+    assert!(ui.selected("T.step1"));
+    ui.search("width");
+    for _ in 0..3 {
+        ui.key(KeyCode::Tab, Modifiers::NONE);
+    }
     ui.key(KeyCode::Enter, Modifiers::NONE);
     assert!(ui.selected("T.width_pos"));
     ui.search("zz");

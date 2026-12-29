@@ -46,8 +46,9 @@ Find your way
     A theorem that only wraps a larger one is left out. The dot is the selected step.
     No map in a narrow window: widen it, or hide the lists with the ☰ button.
   - Wheel: zoom. Drag: move. Ctrl+F: search.
-  - Search: two lists, the names and the comments that the authors wrote. Tab goes from one to the other.
-    The comments are in the language of the authors, most often English.
+  - Search: three lists, the names, the comments that the authors wrote, and the texts at the top of the files.
+    Tab goes from one to the next.
+    The comments and the texts are in the language of the authors, most often English.
   - Change the language: list at the top right.
 
 Content

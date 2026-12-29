@@ -1,4 +1,4 @@
-//! Search window: names and comments of the steps, with results as the reader types.
+//! Search window: names and comments of the steps, texts of the files, with results as the reader types.
 
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, Align2, Area, Id, Key as KeyCode, Modal, Modifiers, ScrollArea, Ui};
@@ -7,6 +7,7 @@ use super::theme::{SMALL, colors, small};
 use super::widgets::{RowStyle, decl_row, dialog_frame};
 use crate::i18n::{Key, current, t, tf, tn};
 use crate::model::DeclId;
+use crate::names;
 use crate::store::{COMMENT_WORD, Found, Hit, Store, Told};
 
 impl Found {
@@ -30,6 +31,19 @@ impl Found {
 enum List {
     Names,
     Comments,
+    Files,
+}
+
+impl List {
+    const ALL: [Self; 3] = [Self::Names, Self::Comments, Self::Files];
+
+    fn next(self) -> Self {
+        match self {
+            Self::Names => Self::Comments,
+            Self::Comments => Self::Files,
+            Self::Files => Self::Names,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -39,8 +53,9 @@ pub struct Search {
     /// Text of the results shown.
     asked: String,
     found: Found,
-    told: Told,
-    /// Chosen by the reader. Otherwise the names, or the comments when no name fits.
+    comments: Told,
+    files: Told,
+    /// Chosen by the reader. Otherwise the first one that is not empty.
     list: Option<List>,
     /// Row chosen with the arrow keys.
     row: usize,
@@ -109,33 +124,33 @@ impl Search {
         field.request_focus();
         if self.asked != self.text {
             self.found = store.search(&self.text);
-            self.told = store.search_comments(&self.text);
+            self.comments = store.search_comments(&self.text);
+            self.files = store.search_files(&self.text);
             self.asked.clone_from(&self.text);
             self.row = 0;
         }
-        let empty = self.found.ids.is_empty() && !self.told.hits.is_empty();
-        let mut list = self.list.unwrap_or(match empty {
-            true => List::Comments,
-            false => List::Names,
-        });
+        let filled = List::ALL.into_iter().find(|list| self.total(*list) > 0);
+        let mut list = self.list.or(filled).unwrap_or(List::Names);
         let asked = !self.text.trim().is_empty();
-        let mut wanted = tab.then_some(match list {
-            List::Names => List::Comments,
-            List::Comments => List::Names,
-        });
+        let mut wanted = tab.then(|| list.next());
         if asked {
             ui.horizontal(|ui| {
-                let names = (Key::SearchNames, self.found.total, self.found.cut);
-                let comments = (Key::SearchComments, self.told.total, false);
-                for (at, (key, total, cut)) in [(List::Names, names), (List::Comments, comments)] {
-                    let more = if cut { "+" } else { "" };
-                    let count = current().number(total as u64);
-                    let text = format!("{} ({count}{more})", t(key));
-                    let label = ui.selectable_label(list == at, text);
-                    let label = match at {
-                        List::Names => label,
-                        List::Comments => label.on_hover_text(t(Key::SearchCommentsHint)),
+                for at in List::ALL {
+                    let (key, hint) = match at {
+                        List::Names => (Key::SearchNames, None),
+                        List::Comments => (Key::SearchComments, Some(Key::SearchCommentsHint)),
+                        List::Files => (Key::SearchFiles, Some(Key::SearchFilesHint)),
                     };
+                    let more = match at == List::Names && self.found.cut {
+                        true => "+",
+                        false => "",
+                    };
+                    let count = current().number(self.total(at) as u64);
+                    let text = format!("{} ({count}{more})", t(key));
+                    let mut label = ui.selectable_label(list == at, text);
+                    if let Some(hint) = hint {
+                        label = label.on_hover_text(t(hint));
+                    }
                     if label.clicked() {
                         wanted = Some(at);
                     }
@@ -149,7 +164,7 @@ impl Search {
         }
         let ids: Vec<DeclId> = match list {
             List::Names => self.found.ids.clone(),
-            List::Comments => self.told.hits.iter().map(|hit| hit.id).collect(),
+            _ => self.told(list).hits.iter().map(|hit| hit.id).collect(),
         };
         let last = ids.len().saturating_sub(1);
         if down {
@@ -167,8 +182,9 @@ impl Search {
             _ if !asked => String::new(),
             List::Names if ids.is_empty() => tf(Key::SearchNone, &[("text", &self.text.trim())]),
             List::Names => self.found.count(),
-            List::Comments if ids.is_empty() => self.no_comment(),
-            List::Comments => self.told.count(),
+            _ if ids.is_empty() => self.nothing(list),
+            List::Comments => self.comments.count(Key::SearchCommentsCount),
+            List::Files => self.files.count(Key::SearchFilesCount),
         };
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -180,7 +196,7 @@ impl Search {
         });
         let height = (ui.ctx().content_rect().height() - 250.0).max(120.0);
         ScrollArea::vertical()
-            .id_salt(("results", &self.asked, list == List::Names))
+            .id_salt(("results", &self.asked, list as u8))
             .max_height(height)
             // The window keeps the size of its first frame, which had no result.
             .min_scrolled_height(height)
@@ -196,20 +212,23 @@ impl Search {
                         continue;
                     };
                     let label = brief.label.to_lowercase();
+                    let hit = self.told(list).hits.get(i).filter(|_| list != List::Names);
+                    let file = hit.filter(|_| list == List::Files);
+                    let file = file.map(|hit| hit.name.as_str());
                     let style = RowStyle {
                         selected: i == self.row,
                         // The row must show why it is there.
                         whole: list == List::Names
                             && !words.iter().all(|word| label.contains(word)),
-                        tag: Some(if brief.external {
-                            t(Key::TagLibrary)
-                        } else {
-                            t(brief.kind_label())
+                        tag: Some(match file {
+                            Some(file) => names::last_component(file),
+                            None if brief.external => t(Key::TagLibrary),
+                            None => t(brief.kind_label()),
                         }),
+                        tag_hint: file,
                         ..RowStyle::default()
                     };
                     let row = decl_row(ui, &brief, style);
-                    let hit = self.told.hits.get(i).filter(|_| list == List::Comments);
                     let told = hit.map(|hit| comment(ui, hit));
                     if (up || down) && i == self.row {
                         let rect = told
@@ -227,18 +246,37 @@ impl Search {
 }
 
 impl Search {
-    fn no_comment(&self) -> String {
+    /// Results of a list other than the names.
+    fn told(&self, list: List) -> &Told {
+        match list {
+            List::Files => &self.files,
+            _ => &self.comments,
+        }
+    }
+
+    fn total(&self, list: List) -> usize {
+        match list {
+            List::Names => self.found.total,
+            _ => self.told(list).total,
+        }
+    }
+
+    fn nothing(&self, list: List) -> String {
+        let none = match list {
+            List::Files => Key::SearchFilesNone,
+            _ => Key::SearchCommentsNone,
+        };
         let long = |word: &str| word.chars().count() >= COMMENT_WORD;
         match self.text.split_whitespace().any(long) {
-            true => tf(Key::SearchCommentsNone, &[("text", &self.text.trim())]),
+            true => tf(none, &[("text", &self.text.trim())]),
             false => tf(Key::SearchCommentsShort, &[("n", &COMMENT_WORD)]),
         }
     }
 }
 
 impl Told {
-    fn count(&self) -> String {
-        let count = tn(Key::SearchCommentsCount, self.total as u64);
+    fn count(&self, key: Key) -> String {
+        let count = tn(key, self.total as u64);
         match self.hits.len() {
             shown if shown == self.total => count,
             shown => current().n(Key::SearchShown, shown as u64, &[("count", &count)]),

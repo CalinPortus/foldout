@@ -46,8 +46,9 @@ Se repérer
     Un théorème qui ne fait qu'en emballer un plus gros n'y est pas. Le point est l'étape sélectionnée.
     Pas de carte dans une fenêtre étroite : l'élargir, ou cacher les listes avec le bouton ☰.
   - Molette : zoomer. Glisser : se déplacer. Ctrl+F : chercher.
-  - Chercher : deux listes, les noms et les commentaires écrits par les auteurs et autrices. Tab passe de l'une à l'autre.
-    Les commentaires sont dans leur langue, le plus souvent en anglais.
+  - Chercher : trois listes, les noms, les commentaires écrits par les auteurs et autrices, et les textes en tête des fichiers.
+    Tab passe à la suivante.
+    Les commentaires et les textes sont dans leur langue, le plus souvent en anglais.
   - Changer de langue : liste en haut à droite.
 
 Contenu

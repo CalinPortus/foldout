@@ -390,7 +390,7 @@ pub struct Found {
     pub cut: bool,
 }
 
-/// Steps whose comment holds the words searched.
+/// Steps whose comment, or files whose text, holds the words searched.
 #[derive(Clone, Debug, Default)]
 pub struct Told {
     pub hits: Vec<Hit>,
@@ -400,22 +400,41 @@ pub struct Told {
 #[derive(Clone, Debug)]
 pub struct Hit {
     pub id: DeclId,
+    /// Name of the step or of the file.
+    pub name: String,
     /// Part of the comment around the longest word found, on one line.
     pub text: String,
     /// Places of the words in `text`, in characters, in order, apart from each other.
     pub words: Vec<Range<usize>>,
 }
 
-/// Comment of a step of the proof.
+/// Comment of a step of the proof, or text at the top of a file.
 struct Comment {
+    /// The step, or the one of the file with the most steps of its own.
     id: DeclId,
     /// On one line.
     text: String,
     /// `text` in lower case, with as many characters.
     lower: String,
+    /// Name of the step or of the file.
     name: String,
     /// Steps that only serve this one.
     own: u64,
+}
+
+impl Comment {
+    /// `id`, text, name, steps of its own.
+    fn read(r: &Row<'_>) -> rusqlite::Result<Self> {
+        let doc = optional_text(r, 1)?.unwrap_or_default();
+        let text = doc.split_whitespace().collect::<Vec<_>>().join(" ");
+        Ok(Self {
+            id: r.get(0)?,
+            lower: lower(&text),
+            text,
+            name: optional_text(r, 2)?.unwrap_or_default(),
+            own: unsigned(r, 3)?,
+        })
+    }
 }
 
 /// What a short name could be confused with.
@@ -439,6 +458,7 @@ pub struct Store {
     /// Some statement tree has `signs`. Files made before that key have none.
     signed: OnceCell<bool>,
     comments: OnceCell<Vec<Comment>>,
+    files: OnceCell<Vec<Comment>>,
     /// First query error, shown once to the user.
     fault: RefCell<Option<OpenError>>,
 }
@@ -518,6 +538,7 @@ impl Store {
             names: OnceCell::new(),
             signed: OnceCell::new(),
             comments: OnceCell::new(),
+            files: OnceCell::new(),
             fault: RefCell::default(),
         }
     }
@@ -1382,43 +1403,61 @@ impl Store {
 
     fn comments(&self) -> &[Comment] {
         self.comments.get_or_init(|| {
-            let sql = "SELECT d.id, d.doc, d.display, coalesce(m.dom_size, 0) FROM decl d
-                       LEFT JOIN metric m ON m.decl_id = d.id
-                       WHERE d.external = 0 AND d.doc IS NOT NULL ORDER BY d.id";
-            let read = |r: &Row<'_>| {
-                let doc = optional_text(r, 1)?.unwrap_or_default();
-                let text = doc.split_whitespace().collect::<Vec<_>>().join(" ");
-                Ok(Comment {
-                    id: r.get(0)?,
-                    lower: lower(&text),
-                    text,
-                    name: lower(&optional_text(r, 2)?.unwrap_or_default()),
-                    own: unsigned(r, 3)?,
-                })
-            };
-            self.or_note(
-                self.conn
-                    .prepare(sql)
-                    .and_then(|mut s| s.query_map([], read)?.collect()),
+            self.texts(
+                "SELECT d.id, d.doc, d.display, coalesce(m.dom_size, 0) FROM decl d
+                 LEFT JOIN metric m ON m.decl_id = d.id
+                 WHERE d.external = 0 AND d.doc IS NOT NULL ORDER BY d.id",
             )
         })
+    }
+
+    fn files(&self) -> &[Comment] {
+        self.files.get_or_init(|| {
+            // SQLite takes `id` from the row that holds the maximum.
+            self.texts(
+                "SELECT best.id, f.doc, f.name, best.own FROM module f JOIN (
+                     SELECT d.module, d.id, max(coalesce(m.dom_size, 0)) AS own FROM decl d
+                     LEFT JOIN metric m ON m.decl_id = d.id
+                     WHERE d.external = 0 GROUP BY d.module
+                 ) best ON best.module = f.name ORDER BY f.name",
+            )
+        })
+    }
+
+    fn texts(&self, sql: &str) -> Vec<Comment> {
+        self.or_note(
+            self.conn
+                .prepare(sql)
+                .and_then(|mut s| s.query_map([], Comment::read)?.collect()),
+        )
     }
 
     /// Steps of the proof with every word of `text` in their comment, or in their comment and their
     /// name together. First the comments where each word found starts a word, then the steps with the
     /// most steps of their own.
     pub fn search_comments(&self, text: &str) -> Told {
+        Self::search_in(|| self.comments(), text)
+    }
+
+    /// The same in the texts at the top of the files.
+    pub fn search_files(&self, text: &str) -> Told {
+        Self::search_in(|| self.files(), text)
+    }
+
+    /// `list`: read when the words are long enough.
+    fn search_in<'a>(list: impl FnOnce() -> &'a [Comment], text: &str) -> Told {
         let words: Vec<String> = text.split_whitespace().map(lower).collect();
         if words.iter().all(|word| word.chars().count() < COMMENT_WORD) {
             return Told::default();
         }
         let mut found: Vec<(bool, Reverse<u64>, DeclId, &Comment)> = Vec::new();
-        for comment in self.comments() {
+        for comment in list() {
             let in_text = |word: &&String| comment.lower.contains(word.as_str());
             let told: Vec<&String> = words.iter().filter(in_text).collect();
+            let name = lower(&comment.name);
             let all = words
                 .iter()
-                .all(|word| told.contains(&word) || comment.name.contains(word.as_str()));
+                .all(|word| told.contains(&word) || name.contains(word.as_str()));
             // A word of one letter is found anywhere.
             let long = told.iter().any(|word| word.chars().count() >= COMMENT_WORD);
             if all && long {
@@ -1594,6 +1633,7 @@ fn hit(comment: &Comment, words: &[String]) -> Hit {
     }
     Hit {
         id: comment.id,
+        name: comment.name.clone(),
         text,
         words,
     }
