@@ -67,6 +67,7 @@ pub fn own_text(sign: &str, constant: &str) -> Option<Key> {
         ("↔", "Iff") => Key::SignIff,
         ("∑", "Finset.sum") => Key::SignSum,
         ("∏", "Finset.prod") => Key::SignProduct,
+        ("∏ᶠ", "finprod") => Key::SignFinProduct,
         ("∑ᶠ", "finsum") => Key::SignFinSum,
         ("∑'", "tsum") => Key::SignInfiniteSum,
         ("∫", "MeasureTheory.integral") => Key::SignIntegral,

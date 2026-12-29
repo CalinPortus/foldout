@@ -735,6 +735,50 @@ impl<'a> Reader<'a> {
         step.with(below.unwrap_or_default())
     }
 
+    /// `conv => lhs; rw [h]`: the place first, then what is done there.
+    fn conv(&mut self, word: &str, range: Range<usize>) -> Option<Step> {
+        let all = self.text;
+        // `conv at h =>` and `conv in x + y =>` work elsewhere.
+        let body = all[range.clone()].trim_start().strip_prefix("=>")?;
+        let mut left = match word {
+            "conv_lhs" => Some(true),
+            "conv_rhs" => Some(false),
+            _ => None,
+        };
+        let mut part = false;
+        let mut steps = Vec::new();
+        for item in self.items(range.end - body.len()..range.end) {
+            let word = self.word(&item);
+            match word {
+                "lhs" | "rhs" if steps.is_empty() && left.is_none() && !part => {
+                    left = Some(word == "lhs");
+                }
+                "lhs" | "rhs" | "arg" | "enter" | "ext" if steps.is_empty() => {
+                    if matches!(word, "ext" | "enter") {
+                        self.name(&all[item.start + word.len()..item.end]);
+                    }
+                    part = true;
+                }
+                "rw" | "rewrite" | "simp" | "simp_rw" | "norm_num" | "ring_nf" | "unfold" => {
+                    self.item(item, &mut steps);
+                }
+                _ => return None,
+            }
+        }
+        if steps.is_empty() || steps.iter().any(|step| step.unread) {
+            return None;
+        }
+        let key = match (left, part) {
+            (Some(true), false) => Key::ProofOnlyLeft,
+            (Some(false), false) => Key::ProofOnlyRight,
+            (Some(true), true) => Key::ProofPartLeft,
+            (Some(false), true) => Key::ProofPartRight,
+            (None, _) => Key::ProofPart,
+        };
+        // Neither a side nor a part: the whole of it.
+        (left.is_some() || part).then(|| Step::new(say(key, Vec::new())).with(steps).joined())
+    }
+
     /// `head with | a => … | b => …`.
     fn cases(&mut self, key: Key, range: Range<usize>) -> Option<Step> {
         let all = self.text;
@@ -849,6 +893,7 @@ impl<'a> Reader<'a> {
             "cases" | "cases'" | "match" => return self.cases(Key::ProofCases, range),
             "induction" | "induction'" => return self.cases(Key::ProofInduction, range),
             "case" => return self.case(range),
+            "conv" | "conv_lhs" | "conv_rhs" => return self.conv(word, range),
             "next" => {
                 // `next h => …`: the next point, and names for what has none.
                 let at = find_sign(&all[range.clone()], "=>")?;
@@ -1381,6 +1426,32 @@ termination_by n";
     }
 
     #[test]
+    fn one_side_alone() {
+        assert_eq!(
+            told(
+                "theorem t : A = B := by\n  conv => lhs; rw [← f a]\n  conv_rhs =>\n    arg 1\n    \
+                 rw [g]\n    simp only [h]\n  conv => enter [2, x]; rw [k]\n  rfl"
+            ),
+            [
+                "We work on the left side alone. We rewrite with `f a` (from right to left).",
+                "We work on a part of the right side alone.",
+                "  We rewrite with `g`.",
+                "  Automatic simplification. With these rules only: `h`.",
+                "We work on a part of what is to prove alone. We rewrite with `k`.",
+                "Both sides are the same, by definition.",
+            ]
+        );
+        for step in [
+            "conv at h => lhs; rw [f]",
+            "conv => lhs; trace_state",
+            "conv => rw [f]",
+        ] {
+            let proof = read(&format!("theorem t : A = B := by\n  {step}")).unwrap();
+            assert_eq!((proof.unread, proof.lines.len()), (1, 1), "{step}");
+        }
+    }
+
+    #[test]
     fn a_proof_field_by_field() {
         assert_eq!(
             told(
@@ -1470,7 +1541,10 @@ termination_by n";
             by("suffices a = b from f this"),
             ["It is enough to prove `a = b`. Why this is enough: It comes from `f this`."]
         );
-        assert_eq!(by("conv => lhs; rw [a]"), ["`conv => lhs; rw [a]`"]);
+        assert_eq!(
+            by("conv => lhs; rw [a]"),
+            ["We work on the left side alone. We rewrite with `a`."]
+        );
         assert_eq!(by("classical simp").len(), 2);
         assert_eq!(
             by("rintro rfl"),
