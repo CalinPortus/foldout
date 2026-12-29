@@ -52,6 +52,8 @@ struct Driver {
     placed: Vec<(String, Vec<Pos2>)>,
     /// Those that are too wide: whole, then as painted with an ellipsis.
     cut: Vec<(String, String)>,
+    /// Pale texts.
+    faded: Vec<String>,
     copied: Vec<String>,
     /// Files let go on the window, for the next frame.
     dropped: Vec<PathBuf>,
@@ -92,6 +94,21 @@ fn place(shape: &Shape, out: &mut Vec<(String, Vec<Pos2>)>) {
             out.push((text.galley.text().to_owned(), centers.collect()));
         }
         Shape::Vec(shapes) => shapes.iter().for_each(|s| place(s, out)),
+        _ => {}
+    }
+}
+
+/// Texts whose characters let the background through.
+fn pale(shape: &Shape, out: &mut Vec<String>) {
+    match shape {
+        Shape::Text(text) => {
+            let rows = text.galley.rows.iter();
+            let mut ink = rows.flat_map(|row| &row.visuals.mesh.vertices);
+            if ink.next().is_some_and(|dot| dot.color.a() < 128) {
+                out.push(text.galley.text().to_owned());
+            }
+        }
+        Shape::Vec(shapes) => shapes.iter().for_each(|s| pale(s, out)),
         _ => {}
     }
 }
@@ -137,6 +154,7 @@ impl Driver {
             texts: Vec::new(),
             placed: Vec::new(),
             cut: Vec::new(),
+            faded: Vec::new(),
             copied: Vec::new(),
             dropped: Vec::new(),
             _turn: turn,
@@ -161,9 +179,11 @@ impl Driver {
         self.texts.clear();
         self.cut.clear();
         self.placed.clear();
+        self.faded.clear();
         for clipped in &output.shapes {
             let clip = clipped.clip_rect;
             place(&clipped.shape, &mut self.placed);
+            pale(&clipped.shape, &mut self.faded);
             collect(&clipped.shape, clip, &mut self.texts, &mut self.cut);
         }
         if self.tessellate {
@@ -642,6 +662,17 @@ fn whole_file_stays_usable() {
         }
         println!("zoom {step}: {:?} a frame", start.elapsed() / 5);
         ui.wheel(at, 2);
+    }
+    // Full name of a step used by many others: its links cross the whole graph.
+    if let Ok(step) = std::env::var("FOLDOUT_STEP") {
+        ui.select(&step);
+        let start = std::time::Instant::now();
+        for _ in 0..5 {
+            ui.frame(vec![Event::PointerMoved(at)]);
+        }
+        let spent = start.elapsed() / 5;
+        println!("{step}: {spent:?} a frame");
+        assert!(spent.as_millis() < 100, "{spent:?}");
     }
 }
 
@@ -2378,4 +2409,112 @@ fn a_narrow_window_has_no_map() {
         ui.hover(map_of(&ui).right_bottom());
         assert_eq!(ui.shows(t(Key::MapHint)), expected, "{size}");
     }
+}
+
+/// What the selected step uses and what uses it, near or far, stand out. The rest is pale.
+#[test]
+fn a_selection_brings_out_its_cluster() {
+    let dir = Folder::new("cluster");
+    let mut f = fixture::Fixture::new("Cluster");
+    for name in ["main", "left", "right", "deep", "shared", "aside"] {
+        f.add(fixture::Decl {
+            name: format!("C.{name}_step"),
+            kind: "theorem",
+            root: name == "main",
+            ..fixture::Decl::default()
+        });
+    }
+    f.link("C.main_step", &["C.left_step", "C.right_step"]);
+    f.link("C.left_step", &["C.deep_step", "C.shared_step"]);
+    f.link("C.right_step", &["C.shared_step", "C.aside_step"]);
+    let file = dir.write("cluster.db", &f);
+    let mut ui = Driver::new("en", Some(&file), false, LARGE);
+    let texts = ui.texts.iter().map(|(text, _)| text.clone());
+    let mut buttons = texts.filter(|t| t.starts_with("Unfold all ("));
+    let button = buttons.next().unwrap();
+    drop(buttons);
+    ui.click_text(&button);
+    let pale = |ui: &Driver| {
+        let names = ui.faded.iter().filter(|text| text.ends_with("_step"));
+        let mut names: Vec<_> = names.cloned().collect();
+        names.sort();
+        names
+    };
+    assert!(pale(&ui).is_empty(), "the main theorem is linked to all");
+    let click = |ui: &mut Driver, name: &str| {
+        let at = ui.node(name).unwrap().center();
+        ui.click(at);
+        // A step under the pointer is never pale.
+        ui.hover(pos2(2.0, 2.0));
+    };
+    click(&mut ui, "deep_step");
+    assert_eq!(pale(&ui), ["aside_step", "right_step", "shared_step"]);
+    click(&mut ui, "shared_step");
+    assert_eq!(pale(&ui), ["aside_step", "deep_step"]);
+
+    // An empty place gives all back, and keeps the sheet. The same step again: its cluster.
+    let empty = ui.canvas().left_bottom() + vec2(20.0, -30.0);
+    ui.click(empty);
+    assert!(pale(&ui).is_empty());
+    assert!(ui.selected("C.shared_step"));
+    click(&mut ui, "shared_step");
+    assert_eq!(pale(&ui), ["aside_step", "deep_step"]);
+    // The click that closes the legend does only that.
+    ui.click_text(t(Key::LegendTitle));
+    ui.click(empty);
+    assert!(!ui.shows(t(Key::LegendPale)), "closed");
+    assert_eq!(pale(&ui), ["aside_step", "deep_step"]);
+    ui.click_text(t(Key::CopySheet));
+    ui.click(empty);
+    assert_eq!(pale(&ui), ["aside_step", "deep_step"]);
+    // From a list too.
+    ui.click(empty);
+    ui.select("C.deep_step");
+    ui.hover(pos2(2.0, 2.0));
+    assert_eq!(pale(&ui), ["aside_step", "right_step", "shared_step"]);
+}
+
+/// Two main theorems: each one has its part. A library entry shown under another step too.
+#[test]
+fn a_cluster_among_several_theorems_and_the_library() {
+    let dir = Folder::new("roots");
+    let mut f = fixture::Fixture::new("Roots");
+    for name in ["first", "second", "under_first", "under_second"] {
+        f.add(fixture::Decl {
+            name: format!("C.{name}_step"),
+            kind: "theorem",
+            root: !name.starts_with("under"),
+            ..fixture::Decl::default()
+        });
+    }
+    for name in ["Nat.common_step", "Nat.other_step"] {
+        f.add(fixture::Decl {
+            name: name.into(),
+            kind: "theorem",
+            external: true,
+            ..fixture::Decl::default()
+        });
+    }
+    f.link(
+        "C.first_step",
+        &["C.under_first_step", "Nat.common_step", "Nat.other_step"],
+    );
+    f.link("C.second_step", &["C.under_second_step", "Nat.common_step"]);
+    let file = dir.write("roots.db", &f);
+    let mut ui = Driver::new("en", Some(&file), false, LARGE);
+    let pale = |ui: &Driver| {
+        let names = ui.faded.iter().filter(|text| text.ends_with("_step"));
+        let mut names: Vec<_> = names.cloned().collect();
+        names.sort();
+        names
+    };
+    assert!(pale(&ui).is_empty(), "nothing chosen yet");
+    ui.click_marker("first_step", false);
+    ui.click_marker("Library: 2", true);
+    ui.click_marker("second_step", false);
+    ui.hover(pos2(2.0, 2.0));
+    assert_eq!(
+        pale(&ui),
+        ["Nat.other_step", "first_step", "under_first_step"]
+    );
 }

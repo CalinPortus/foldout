@@ -39,7 +39,8 @@ impl Atlas {
             selected: None,
             canvas: Canvas::new(
                 animate,
-                store.levels(&meta.roots),
+                store.network(),
+                &meta.roots,
                 store.gathered(LEAST_GATHERED),
             ),
             details: DetailsPanel::default(),
@@ -108,6 +109,7 @@ impl Atlas {
                 .get(key)
                 .is_some_and(|n| n.parent.is_none());
         self.selected = Some(id);
+        self.canvas.bring_out();
     }
 
     fn toggle(&mut self, key: NodeKey) {

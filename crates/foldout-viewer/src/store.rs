@@ -11,7 +11,7 @@ use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags, OptionalExtension, Row
 
 use crate::i18n::{Key, current, t, tf};
 use crate::mentions::{Mention, Mentions, Used};
-use crate::model::{Children, DeclId, Source};
+use crate::model::{Children, DeclId, Links, Source};
 use crate::names;
 use crate::signs::Signs;
 
@@ -1144,32 +1144,19 @@ impl Store {
         )
     }
 
-    /// Levels under the roots: number of links on the shortest way to the farthest step.
-    /// Same count as the columns of `Unfolding::whole`. One pass over the links.
-    pub fn levels(&self, roots: &[DeclId]) -> u64 {
-        let sql = "SELECT src_id, dst_id FROM dep
+    /// Links between the steps of the proof, and from them to the library.
+    pub fn network(&self) -> Links {
+        let sql = "SELECT src_id, dst_id, d.external FROM dep
                    JOIN decl s ON s.id = src_id JOIN decl d ON d.id = dst_id
-                   WHERE s.external = 0 AND d.external = 0";
-        let links: HashMap<DeclId, Vec<DeclId>> =
-            self.or_note(self.conn.prepare(sql).and_then(|mut s| {
-                let mut links: HashMap<DeclId, Vec<DeclId>> = HashMap::new();
-                let mut rows = s.query([])?;
-                while let Some(r) = rows.next()? {
-                    links.entry(r.get(0)?).or_default().push(r.get(1)?);
-                }
-                Ok(links)
-            }));
-        let mut seen: HashSet<DeclId> = roots.iter().copied().collect();
-        let mut level = roots.to_vec();
-        let mut count = 0;
-        loop {
-            let below = level.iter().filter_map(|id| links.get(id)).flatten();
-            level = below.copied().filter(|id| seen.insert(*id)).collect();
-            if level.is_empty() {
-                return count;
+                   WHERE s.external = 0";
+        self.or_note(self.conn.prepare(sql).and_then(|mut s| {
+            let mut links = Links::default();
+            let mut rows = s.query([])?;
+            while let Some(r) = rows.next()? {
+                links.add(r.get(0)?, r.get(1)?, r.get(2)?);
             }
-            count += 1;
-        }
+            Ok(links)
+        }))
     }
 
     /// Parent in the dominator tree.

@@ -13,6 +13,7 @@ use eframe::egui::{
 
 use super::theme::{Colors, Look};
 use super::widgets::kind_mark;
+use crate::model::Tone;
 
 /// Number of landmarks of each sort: more would hide the shape.
 const MOST_USED: usize = 12;
@@ -25,6 +26,8 @@ pub const LEAST_GATHERED: u64 = 5;
 const CELL: f32 = 2.0;
 /// Largest scale: a small graph is not blown up.
 const SCALE_MAX: f32 = 0.2;
+/// Opacity of what has no link with the selected step.
+pub const FADED: f32 = 0.25;
 const PADDING: f32 = 9.0;
 /// The view stays visible, however small it is on the map.
 const VIEW_MIN: f32 = 16.0;
@@ -40,8 +43,14 @@ pub struct Spot {
     pub look: Look,
 }
 
-/// Link wide enough to be drawn: right side of the user, left side of the used, width.
-pub type Branch = (Pos2, Pos2, f32);
+/// Link wide enough to be drawn.
+#[derive(Clone, Copy, Debug)]
+pub struct Branch {
+    /// Indices of the steps.
+    pub user: usize,
+    pub used: usize,
+    pub width: f32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Landmark {
@@ -63,6 +72,8 @@ pub struct Minimap {
     bounds: Option<Rect>,
     /// The last one is painted over the others.
     landmarks: Vec<Landmark>,
+    /// In the order of `spots`. Empty: nothing stands out.
+    tones: Vec<Tone>,
     drawn: Option<Drawn>,
 }
 
@@ -135,8 +146,20 @@ impl Minimap {
             spots,
             branches,
             landmarks,
+            tones: Vec::new(),
             drawn: None,
         }
+    }
+
+    /// Steps to bring out. In the order of the spots, or empty.
+    pub fn set_tones(&mut self, tones: Vec<Tone>) {
+        self.tones = tones;
+        self.drawn = None;
+    }
+
+    /// Without a selection every step has its usual colour.
+    fn tone(&self, i: usize) -> Tone {
+        self.tones.get(i).copied().unwrap_or(Tone::Linked)
     }
 
     /// Size of the graph.
@@ -191,6 +214,10 @@ impl Minimap {
             painter.extend(drawn.shapes.iter().cloned());
         }
         for &Landmark { spot, radius: r } in &self.landmarks {
+            let mut painter = painter.clone();
+            if self.tone(spot) == Tone::Apart {
+                painter.multiply_opacity(FADED);
+            }
             let spot = &self.spots[spot];
             let at = frame.map(spot.rect.center());
             painter.circle_filled(at, r + 1.5, palette.canvas);
@@ -217,18 +244,24 @@ impl Minimap {
     /// What does not depend on the camera. Kept from one frame to the next.
     fn shapes(&self, frame: Frame, area: Rect, palette: &Colors) -> Vec<Shape> {
         let mut out = Vec::new();
-        for (a, b, width) in &self.branches {
-            let (a, b) = (frame.map(*a), frame.map(*b));
+        for branch in &self.branches {
+            let (user, used) = (self.spots[branch.user].rect, self.spots[branch.used].rect);
+            let a = frame.map(user.right_center());
+            let b = frame.map(used.left_center());
+            let tone = self.tone(branch.user).min(self.tone(branch.used));
+            let faded = if tone == Tone::Apart { FADED } else { 1.0 };
+            let color = palette.edge.gamma_multiply(faded);
             let middle = (a.x + b.x) / 2.0;
             let line = vec![a, pos2(middle, a.y), pos2(middle, b.y), b];
-            out.push(Shape::line(line, Stroke::new(*width, palette.edge)));
+            out.push(Shape::line(line, Stroke::new(branch.width, color)));
         }
         let rows = (area.height() / CELL).ceil() as usize + 1;
         let columns = self.spots.iter().map(|s| s.column + 1).max().unwrap_or(0);
         // Part of each cell that steps cover, and the left and right of the column.
         let mut cover = vec![0.0f32; rows * columns];
+        let mut tones = vec![Tone::Apart; rows * columns];
         let mut sides = vec![(f32::MAX, f32::MIN); columns];
-        for spot in &self.spots {
+        for (i, spot) in self.spots.iter().enumerate() {
             let rect = frame.rect(spot.rect);
             let side = &mut sides[spot.column];
             *side = (side.0.min(rect.left()), side.1.max(rect.right()));
@@ -239,6 +272,9 @@ impl Minimap {
                 let start = row as f32 * CELL;
                 let part = bottom.min(start + CELL) - top.max(start);
                 cover[spot.column * rows + row] += part.max(0.0) / CELL;
+                // One step to bring out is enough for the cell.
+                let tone = &mut tones[spot.column * rows + row];
+                *tone = self.tone(i).max(*tone);
             }
         }
         let mut mesh = Mesh::default();
@@ -249,7 +285,12 @@ impl Minimap {
                     let min = pos2(left, area.top() + row as f32 * CELL);
                     let size = vec2((right - left).max(1.5), CELL);
                     // A lone step stays visible.
-                    let color = palette.weak.gamma_multiply(0.35 + 0.5 * part.min(1.0));
+                    let full = 0.35 + 0.5 * part.min(1.0);
+                    let color = match tones[column * rows + row] {
+                        Tone::Apart => palette.weak.gamma_multiply(full * FADED),
+                        Tone::Linked => palette.weak.gamma_multiply(full),
+                        Tone::Direct => palette.text,
+                    };
                     mesh.add_colored_rect(Rect::from_min_size(min, size), color);
                 }
             }

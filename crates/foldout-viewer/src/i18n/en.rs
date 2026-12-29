@@ -136,6 +136,7 @@ reference! {
     LegendSheets = "Sheets behind: steps of its own, which serve nothing else in this proof. The more sheets, the more steps",
     LegendUsed = "Large mark: many steps use it",
     LegendWide = "Thick link: brings many steps of its own. Only the first link to a step is thick",
+    LegendPale = "Pale: no link with the selected step, near or far. Click on an empty place to see everything again",
     LegendMap = "Map on the right, when the graph is too large and the window wide enough. Marks: the steps used the most, and the theorems that gather the most steps. Frame: what you see. Dot: the selected step",
     MapHint = "All that is unfolded. Click or drag to go there. The marks are the steps used the most and the theorems that gather the most steps: click one to open it.",
     LegendBack = "Dashed: a link back to a step already shown",

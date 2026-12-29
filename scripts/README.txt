@@ -34,6 +34,8 @@ Find your way
       Bricks: the theorems that rest only on definitions and their conditions.
       Rests on: set a maximum, for the steps that need little reading.
   - Large mark: many steps use this one. Thick link: it brings many steps of its own.
+  - Select a step: all that it rests on and all that rests on it stands out, on the map too. The rest turns pale.
+    Click on an empty place to see everything again.
   - Map, on the right of a large graph: click or drag on it to go there.
     Its marks: the 12 steps used the most, and the 6 theorems that gather the most steps. A click opens them.
     A theorem that only wraps a larger one is left out. The dot is the selected step.

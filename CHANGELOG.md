@@ -9,9 +9,11 @@
 ### Read a proof
 
 - Map beside a large graph: its shape, the part on screen, the steps used the most and the theorems that gather the most steps. Click or drag to move.
+- Selecting a step brings out all that it rests on and all that rests on it, on the map too.
 - The mark of a step grows with the number of steps that use it.
 - The first link to a step is thicker when the step brings many steps of its own.
 - The tooltip of a step tells how many steps use it.
+- Fixed: a step used by hundreds of others took hundreds of megabytes of memory in a large graph.
 
 ## 0.1.0
 

@@ -214,6 +214,10 @@ pub static CATALOGUE: Catalogue = Catalogue {
             "Lien épais : apporte beaucoup d'étapes dédiées. Seul le premier lien vers une étape est épais",
         ),
         (
+            LegendPale,
+            "Pâle : aucun lien avec l'étape sélectionnée, de près ou de loin. Cliquer dans le vide pour tout revoir",
+        ),
+        (
             LegendMap,
             "Carte à droite, quand le graphe est trop grand et la fenêtre assez large. Marques : les étapes les plus utilisées, et les théorèmes qui rassemblent le plus d'étapes. Cadre : ce qui est à l'écran. Point : l'étape sélectionnée",
         ),

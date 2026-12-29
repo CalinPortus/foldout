@@ -307,6 +307,78 @@ impl Unfolding {
     }
 }
 
+/// Every link of the file, whatever is unfolded.
+#[derive(Default)]
+pub struct Links {
+    /// Steps of the proof that a step uses.
+    used: HashMap<DeclId, Vec<DeclId>>,
+    /// What it takes from the library.
+    library: HashMap<DeclId, Vec<DeclId>>,
+    users: HashMap<DeclId, Vec<DeclId>>,
+}
+
+/// Place of a step next to the selected one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Tone {
+    /// No link with it, near or far.
+    Apart,
+    /// Linked through other steps.
+    Linked,
+    /// The step itself, what it uses and what uses it.
+    Direct,
+}
+
+impl Links {
+    pub fn add(&mut self, user: DeclId, used: DeclId, library: bool) {
+        let below = if library {
+            &mut self.library
+        } else {
+            &mut self.used
+        };
+        below.entry(user).or_default().push(used);
+        self.users.entry(used).or_default().push(user);
+    }
+
+    /// Levels under the roots: number of links on the shortest way to the farthest step.
+    /// Same count as the columns of `Unfolding::whole`.
+    pub fn levels(&self, roots: &[DeclId]) -> u64 {
+        let mut seen: HashSet<DeclId> = roots.iter().copied().collect();
+        let mut level = roots.to_vec();
+        let mut count = 0;
+        loop {
+            let below = level.iter().filter_map(|id| self.used.get(id)).flatten();
+            level = below.copied().filter(|id| seen.insert(*id)).collect();
+            if level.is_empty() {
+                return count;
+            }
+            count += 1;
+        }
+    }
+
+    /// All that a step rests on, and all that rests on it. The others are apart.
+    pub fn cluster(&self, id: DeclId) -> HashMap<DeclId, Tone> {
+        let mut out = HashMap::from([(id, Tone::Direct)]);
+        // One way, then the other: the users of what it uses have no link with it.
+        let none = HashMap::new();
+        for (links, library) in [(&self.used, &self.library), (&self.users, &none)] {
+            let mut seen = HashSet::from([id]);
+            let mut level = vec![id];
+            let mut tone = Tone::Direct;
+            while !level.is_empty() {
+                let next = level.iter().flat_map(|id| [links.get(id), library.get(id)]);
+                let next = next.flatten().flatten();
+                level = next.copied().filter(|id| seen.insert(*id)).collect();
+                for id in &level {
+                    let slot = out.entry(*id).or_insert(tone);
+                    *slot = tone.max(*slot);
+                }
+                tone = Tone::Linked;
+            }
+        }
+        out
+    }
+}
+
 /// Selection history, like the one of a web browser.
 #[derive(Default)]
 pub struct History {
@@ -448,6 +520,44 @@ mod tests {
         assert_eq!(decls(&view), [1, 2, 3, 4]);
         u.toggle(Group::Project(3));
         assert_eq!(decls(&u.view(&graph)), [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_cluster_goes_both_ways() {
+        // 1 -> 2 -> 3 -> 4 -> library 50 ; 1 -> 5 -> 4 ; 6 -> 3
+        let mut links = Links::default();
+        for (user, used) in [(1, 2), (2, 3), (3, 4), (1, 5), (5, 4), (6, 3)] {
+            links.add(user, used, false);
+        }
+        links.add(4, 50, true);
+        let cluster = |id| {
+            let mut all: Vec<_> = links.cluster(id).into_iter().collect();
+            all.sort_unstable();
+            all
+        };
+        use Tone::{Direct, Linked};
+        assert_eq!(
+            cluster(2),
+            [
+                (1, Direct),
+                (2, Direct),
+                (3, Direct),
+                (4, Linked),
+                (50, Linked)
+            ]
+        );
+        assert_eq!(
+            cluster(5),
+            [(1, Direct), (4, Direct), (5, Direct), (50, Linked)],
+            "3 also uses 4: apart"
+        );
+        let up = [1, 2, 3, 4, 5, 6, 50].map(|id| links.cluster(50).get(&id).copied());
+        assert_eq!(up[3], Some(Direct));
+        assert!(
+            up.iter().all(Option::is_some),
+            "a library entry has its users"
+        );
+        assert_eq!(links.levels(&[1]), 2, "the shortest way counts");
     }
 
     #[test]

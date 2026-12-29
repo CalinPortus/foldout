@@ -8,13 +8,13 @@ use eframe::egui::{
     epaint::CubicBezierShape, pos2, vec2,
 };
 
-use super::minimap::{Branch, Minimap, Spot};
+use super::minimap::{Branch, FADED, Minimap, Spot};
 use super::theme::{Colors, Look, colors, small, strong_font};
 use super::widgets::{self, kind_mark, one_row};
 use crate::frame::{self, Camera, Request};
 use crate::i18n::{Key, num, t, tf, tn};
 use crate::layout::{self, Gaps, Item};
-use crate::model::{DeclId, Group, Node, NodeKey, View};
+use crate::model::{DeclId, Group, Links, Node, NodeKey, Tone, View};
 use crate::names;
 use crate::store::{Brief, Store};
 
@@ -126,6 +126,15 @@ pub struct Canvas {
     /// Steps with a mark larger than the others, the largest last.
     hubs: Vec<usize>,
     map: Minimap,
+    links: Links,
+    /// What stands out next to the selected step. Empty: all of it.
+    tones: Vec<Tone>,
+    /// Selection that `tones` stands for. `None`: to be computed again.
+    toned: Option<Option<DeclId>>,
+    /// The reader asked to see everything, until the next selection.
+    whole: bool,
+    /// A menu was open on the last frame: the next click closes it, and does nothing else.
+    popup: bool,
     /// Steps that the theorems bring together.
     gathered: HashMap<DeclId, u64>,
     /// Width of the map, 0 when the whole graph fits on the canvas.
@@ -171,7 +180,12 @@ fn size_of(key: NodeKey, store: &Store) -> Vec2 {
 }
 
 impl Canvas {
-    pub fn new(animate: bool, levels: u64, gathered: HashMap<DeclId, u64>) -> Self {
+    pub fn new(
+        animate: bool,
+        links: Links,
+        roots: &[DeclId],
+        gathered: HashMap<DeclId, u64>,
+    ) -> Self {
         Self {
             view: View::default(),
             weights: Vec::new(),
@@ -192,7 +206,13 @@ impl Canvas {
             legend: false,
             tall_band: false,
             narrow: false,
-            levels,
+            levels: links.levels(roots),
+            links,
+            tones: Vec::new(),
+            toned: None,
+            // The file opens with a step selected: the reader chose nothing yet.
+            whole: true,
+            popup: false,
             strip: 60.0,
         }
     }
@@ -203,6 +223,11 @@ impl Canvas {
 
     pub fn aim(&mut self, goal: Goal) {
         self.goal = Some(goal);
+    }
+
+    /// A step was chosen: what is linked to it stands out.
+    pub fn bring_out(&mut self) {
+        self.whole = false;
     }
 
     /// Close enough to read it, however far the reader was.
@@ -261,6 +286,7 @@ impl Canvas {
         self.slots = slots;
         self.view = view;
         self.weigh(store);
+        self.toned = None;
         self.moving = self.animate.then_some(None);
     }
 
@@ -293,11 +319,11 @@ impl Canvas {
             if let (Some(parent), Some(brief)) = (node.parent, &brief)
                 && brief.dom_size >= MAP_BRANCH
             {
-                let ends = (
-                    rect(&nodes[parent]).right_center(),
-                    rect(node).left_center(),
-                );
-                branches.push((ends.0, ends.1, 0.5 + 2.0 * weight.load));
+                branches.push(Branch {
+                    user: parent,
+                    used: weights.len(),
+                    width: 0.5 + 2.0 * weight.load,
+                });
             }
             weights.push(weight);
         }
@@ -308,6 +334,42 @@ impl Canvas {
             .sort_by(|&a, &b| weights[a].fame.total_cmp(&weights[b].fame));
         self.weights = weights;
         self.map = Minimap::new(spots, branches);
+    }
+
+    /// Brings out what is linked to the selected step.
+    fn tone(&mut self, selected: Option<DeclId>, store: &Store) {
+        let wanted =
+            selected.filter(|&id| !self.whole && self.view.index.contains_key(&NodeKey::Decl(id)));
+        if self.toned == Some(wanted) {
+            return;
+        }
+        self.toned = Some(wanted);
+        self.tones.clear();
+        if let Some(id) = wanted {
+            let cluster = self.links.cluster(id);
+            for node in &self.view.nodes {
+                let tone = match node.key {
+                    NodeKey::Decl(id) => cluster.get(&id).copied(),
+                    // The node of a list follows the step it belongs to.
+                    _ => node.parent.map(|p| self.tones[p]),
+                };
+                self.tones.push(tone.unwrap_or(Tone::Apart));
+            }
+            // A main theorem alone in its file rests on everything: nothing to bring out.
+            let root = store.brief(id).is_some_and(|brief| brief.is_root);
+            if root && !self.tones.contains(&Tone::Apart) {
+                self.tones.clear();
+            }
+        }
+        self.map.set_tones(self.tones.clone());
+    }
+
+    /// Opacity of a node.
+    fn shade(&self, i: usize) -> f32 {
+        match self.tones.get(i) {
+            Some(Tone::Apart) => FADED,
+            _ => 1.0,
+        }
     }
 
     /// The map comes when the canvas cannot hold the graph and the names of its steps.
@@ -486,6 +548,7 @@ impl Canvas {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, palette.canvas);
         self.map_width = self.map_width(rect.size());
+        self.tone(selected, store);
         let progress = self.advance(ui, rect.size());
         self.pan_and_zoom(ui, &response, rect);
         let band = TOOLBAR + if self.tall_band { TRAIL_ROW } else { 0.0 };
@@ -543,7 +606,8 @@ impl Canvas {
                 continue;
             }
             let mut painter = painter.clone();
-            painter.multiply_opacity(alpha);
+            let on = hovered.is_some_and(|h| h.0 == i);
+            painter.multiply_opacity(alpha * if on { 1.0 } else { self.shade(i) });
             let pen = Pen {
                 painter: &painter,
                 palette,
@@ -570,6 +634,8 @@ impl Canvas {
                     && let Some(brief) = store.brief(id)
                 {
                     let r = far_radius(camera.zoom, self.weights[i].fame);
+                    let mut painter = painter.clone();
+                    painter.multiply_opacity(self.shade(i));
                     painter.circle_filled(at, r + 1.0, palette.canvas);
                     kind_mark(&painter, at, r, Look::of(&brief), palette);
                 }
@@ -619,7 +685,11 @@ impl Canvas {
             response.on_hover_ui_at_pointer(|ui| node_tooltip(ui, &node, on_marker, store));
         } else if response.dragged() {
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        } else if response.clicked() && pointer.is_some() && !self.popup {
+            self.whole = true;
         }
+        // The legend keeps its own state, the other menus are known to the window.
+        self.popup = self.legend || Popup::is_any_open(ui.ctx());
         event
     }
 
@@ -760,7 +830,8 @@ impl Canvas {
         let load = if first { self.weights[b].load } else { 0.0 };
         let base = 1.3 * (1.0 + (LOAD_WIDTH - 1.0) * load);
         let width = near.map_or(base, |strength| base.max(1.0 + strength)) * zoom.clamp(0.45, 1.3);
-        let color = near.map_or(palette.edge, |strength| {
+        let shade = self.shade(a).min(self.shade(b));
+        let color = near.map_or(palette.edge.gamma_multiply(shade), |strength| {
             palette.accent.gamma_multiply(strength)
         });
         let stroke = Stroke::new(width, color.gamma_multiply(alpha));
@@ -800,7 +871,18 @@ impl Canvas {
         }
         let scale = zoom.max(0.5);
         let line = curve.flatten(Some(0.6));
-        painter.extend(Shape::dashed_line(&line, stroke, 6.0 * scale, 4.0 * scale));
+        let (dash, gap) = (6.0 * scale, 4.0 * scale);
+        for (before, run) in visible_runs(&line, painter.clip_rect().expand(20.0)) {
+            // Same dashes as those of the whole line: they do not slide with the view.
+            let start = (dash + gap) - before.rem_euclid(dash + gap);
+            painter.extend(Shape::dashed_line_with_offset(
+                &run,
+                stroke,
+                &[dash],
+                &[gap],
+                start,
+            ));
+        }
         let tip = points[3];
         let size = 7.0 * scale;
         painter.add(Shape::convex_polygon(
@@ -1100,6 +1182,13 @@ fn legend_rows(ui: &mut Ui, palette: &Colors) {
             painter.line_segment(line, Stroke::new(width, palette.edge));
         }
     });
+    row(ui, Key::LegendPale, &|painter, rect| {
+        for (x, strength) in [(-5.5, 1.0), (5.5, FADED)] {
+            let rect = Rect::from_center_size(rect.center() + vec2(x, 0.0), vec2(9.0, 11.0));
+            let stroke = Stroke::new(1.2, palette.weak.gamma_multiply(strength));
+            painter.rect_stroke(rect, 2.0, stroke, StrokeKind::Middle);
+        }
+    });
     row(ui, Key::LegendMap, &|painter, rect| {
         let rect = Rect::from_center_size(rect.center(), vec2(9.0, 16.0));
         painter.rect_filled(rect, 1.0, palette.edge);
@@ -1154,6 +1243,46 @@ fn sheets(dom_size: u64) -> u32 {
         10..100 => 2,
         _ => 3,
     }
+}
+
+/// Parts of a line inside a rectangle, each with the length of the line before it.
+/// A link of a large graph is thousands of times longer than the screen:
+/// all its dashes would take hundreds of megabytes.
+fn visible_runs(line: &[Pos2], clip: Rect) -> Vec<(f32, Vec<Pos2>)> {
+    let mut runs: Vec<(f32, Vec<Pos2>)> = Vec::new();
+    let mut before = 0.0;
+    let mut joined = false;
+    for pair in line.windows(2) {
+        let (a, step) = (pair[0], pair[1] - pair[0]);
+        // Part of the segment within the four sides, from 0 to 1.
+        let (mut from, mut to) = (0.0f32, 1.0f32);
+        for (start, step, min, max) in [
+            (a.x, step.x, clip.left(), clip.right()),
+            (a.y, step.y, clip.top(), clip.bottom()),
+        ] {
+            if step == 0.0 {
+                if start < min || start > max {
+                    to = -1.0;
+                }
+                continue;
+            }
+            let (enter, leave) = ((min - start) / step, (max - start) / step);
+            from = from.max(enter.min(leave));
+            to = to.min(enter.max(leave));
+        }
+        if from < to {
+            match runs.last_mut() {
+                Some((_, run)) if joined && from == 0.0 => run.push(a + step * to),
+                _ => {
+                    let start = before + step.length() * from;
+                    runs.push((start, vec![a + step * from, a + step * to]));
+                }
+            }
+        }
+        joined = from < to && to == 1.0;
+        before += step.length();
+    }
+    runs
 }
 
 /// Centre of the mark of a step, too far to read its name.
@@ -1372,5 +1501,36 @@ pub fn group_of(key: NodeKey) -> Group {
         NodeKey::Decl(id) => Group::Project(id),
         NodeKey::Library(id) => Group::Library(id),
         NodeKey::More(group) => group,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_visible_part_of_a_line_is_kept() {
+        let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+        let runs = |line: &[(f32, f32)]| {
+            let line: Vec<Pos2> = line.iter().map(|(x, y)| pos2(*x, *y)).collect();
+            visible_runs(&line, clip)
+        };
+        // Straight through, far longer than the screen.
+        let through = runs(&[(50.0, -1000.0), (50.0, 90_000.0)]);
+        assert_eq!(through.len(), 1);
+        assert!((through[0].0 - 1000.0).abs() < 0.1);
+        assert!(through[0].1.iter().all(|p| clip.expand(0.1).contains(*p)));
+        // Inside, with a corner: one run, whole.
+        let inside = [(10.0, 10.0), (50.0, 10.0), (50.0, 60.0)];
+        let whole = inside.map(|(x, y)| pos2(x, y)).to_vec();
+        assert_eq!(runs(&inside), [(0.0, whole)]);
+        // Leaves and comes back: two runs.
+        let back = runs(&[(50.0, 50.0), (150.0, 50.0), (150.0, 60.0), (50.0, 60.0)]);
+        assert_eq!(
+            back.iter().map(|run| run.0).collect::<Vec<_>>(),
+            [0.0, 160.0]
+        );
+        // Beside.
+        assert!(runs(&[(-10.0, 0.0), (-10.0, 100.0), (50.0, 200.0)]).is_empty());
     }
 }
