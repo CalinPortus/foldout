@@ -320,17 +320,15 @@ fn only_the_lists_around_wait_for_a_tick() {
 /// `Theory.main` states `Theory.inside`, whose body holds signs of the library.
 fn signs() -> Fixture {
     let mut f = Fixture::new("signs");
-    let tree = r#"{"binders":[],"value":"s ⊆ half","signs":{" ⊆ ":"LE.le"," ≤ ":"LE.le",
-        " ∧ ":"And","⟪":"Inner.inner","⟫":"Inner.inner","|":null}}"#;
+    let tree = r#"{"binders":[],"value":"s ⊆ half","signs":{" ⊆ ":"LE.le"," ≤ ":"Order.le",
+        " ∧ ":"Both.and","⟪":"Side.inner","⟫":"Side.inner","|":null}}"#;
     for (name, doc) in [
         ("Theory.main", None),
         ("Theory.inside", None),
-        ("LE.le", Some("The less-equal relation:\n* `a`\n* `b`")),
-        ("And", None),
-        (
-            "Inner.inner",
-            Some("The inner product.\n\nNot in the copy."),
-        ),
+        ("LE.le", None),
+        ("Order.le", Some("The less-equal relation:\n* `a`\n* `b`")),
+        ("Both.and", None),
+        ("Side.inner", Some("The inner product.\n\nNot in the copy.")),
     ] {
         let read = name == "Theory.inside";
         f.add(Decl {
@@ -343,14 +341,17 @@ fn signs() -> Fixture {
             root: name == "Theory.main",
             external: !name.starts_with("Theory."),
             doc: doc.map(str::to_owned),
-            value: read.then(|| "s ⊆ half ∧ ⟪s, |s|⟫ ≤ ⟪s, s⟫".to_owned()),
+            value: read.then(|| "s ⊆ half ∧ ⟪s, |s|⟫ ≤ ⟪s, s⟫ → ⋯".to_owned()),
             en: read.then(|| "Means: `s ⊆ half`.".to_owned()),
             tree: read.then(|| tree.to_owned()),
             ..Decl::default()
         });
     }
     f.link("Theory.main", &["*Theory.inside"]);
-    f.link("Theory.inside", &["LE.le", "And", "Inner.inner"]);
+    f.link(
+        "Theory.inside",
+        &["LE.le", "Order.le", "Both.and", "Side.inner"],
+    );
     f
 }
 
@@ -361,11 +362,15 @@ fn each_sign_is_explained_once() {
     let expected = format!(
         "## Signs\n\n{}\n\n\
          - `⊆` · `LE.le` · {}\n\
-         - `∧` · `And`\n\
-         - `⟪` `⟫` · `Inner.inner` · The inner product.\n\
-         - `≤` · `LE.le` · The less-equal relation:\n  - `a`\n  - `b`\n",
+         - `∧` · `Both.and`\n\
+         - `⟪` `⟫` · `Side.inner` · The inner product.\n\
+         - `≤` · `Order.le` · The less-equal relation:\n  - `a`\n  - `b`\n\
+         - `→` · {}\n\
+         - `⋯` · {}\n",
         t(Key::SignsHint),
         t(Key::SignSubset),
+        t(Key::SignArrow),
+        t(Key::SignLeftOut),
     );
     assert!(text.ends_with(&expected), "{text}");
 }

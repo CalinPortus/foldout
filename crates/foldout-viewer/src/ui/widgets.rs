@@ -305,10 +305,10 @@ pub fn brief_tooltip(ui: &mut Ui, brief: &Brief) {
 }
 
 /// `name`: name of the condition, as the text shows it.
-fn condition_tooltip(ui: &mut Ui, name: &str) {
+fn text_tooltip(ui: &mut Ui, piece: &str, text: Key) {
     ui.set_max_width(420.0);
-    ui.add(Label::new(egui::RichText::new(name).monospace()).wrap());
-    ui.add(Label::new(t(condition_hint(name))).wrap());
+    ui.add(Label::new(egui::RichText::new(piece).monospace()).wrap());
+    ui.add(Label::new(t(text)).wrap());
 }
 
 fn condition_hint(name: &str) -> Key {
@@ -635,7 +635,8 @@ fn linked_label(
             response.id.with(("piece", start)),
             rect,
             |ui| match meaning {
-                Meaning::Condition => condition_tooltip(ui, &text),
+                Meaning::Condition => text_tooltip(ui, &text, condition_hint(&text)),
+                Meaning::Language(key) => text_tooltip(ui, &text, key),
                 Meaning::Declaration(mention) => {
                     let Some(brief) = store.brief(mention.id) else {
                         return;

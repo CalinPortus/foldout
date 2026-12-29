@@ -1,9 +1,11 @@
 //! Read-only access to atlas.db. Everything is read on demand, through indexes.
 
 use std::cell::{OnceCell, RefCell};
+use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -388,6 +390,34 @@ pub struct Found {
     pub cut: bool,
 }
 
+/// Steps whose comment holds the words searched.
+#[derive(Clone, Debug, Default)]
+pub struct Told {
+    pub hits: Vec<Hit>,
+    pub total: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Hit {
+    pub id: DeclId,
+    /// Part of the comment around the longest word found, on one line.
+    pub text: String,
+    /// Places of the words in `text`, in characters, in order, apart from each other.
+    pub words: Vec<Range<usize>>,
+}
+
+/// Comment of a step of the proof.
+struct Comment {
+    id: DeclId,
+    /// On one line.
+    text: String,
+    /// `text` in lower case, with as many characters.
+    lower: String,
+    name: String,
+    /// Steps that only serve this one.
+    own: u64,
+}
+
 /// What a short name could be confused with.
 #[derive(Default)]
 struct Names {
@@ -408,6 +438,7 @@ pub struct Store {
     names: OnceCell<Names>,
     /// Some statement tree has `signs`. Files made before that key have none.
     signed: OnceCell<bool>,
+    comments: OnceCell<Vec<Comment>>,
     /// First query error, shown once to the user.
     fault: RefCell<Option<OpenError>>,
 }
@@ -427,6 +458,11 @@ const RANKED_MAX: usize = 300;
 /// Matches read before ranking a search.
 const SEARCH_MAX: usize = 4000;
 const SEARCH_SHOWN: usize = 60;
+/// Shorter, a word is in nearly every comment.
+pub const COMMENT_WORD: usize = 3;
+/// Characters of a comment shown before the longest word found, and in all.
+const HIT_BEFORE: usize = 40;
+const HIT_CHARS: usize = 150;
 /// Longest list of notions explained under one statement.
 pub const TERMS_MAX: usize = 60;
 /// Longest body shown beside a reading, as for `value` in docs/format.md.
@@ -481,6 +517,7 @@ impl Store {
             namespace: OnceCell::new(),
             names: OnceCell::new(),
             signed: OnceCell::new(),
+            comments: OnceCell::new(),
             fault: RefCell::default(),
         }
     }
@@ -1343,6 +1380,60 @@ impl Store {
         }
     }
 
+    fn comments(&self) -> &[Comment] {
+        self.comments.get_or_init(|| {
+            let sql = "SELECT d.id, d.doc, d.display, coalesce(m.dom_size, 0) FROM decl d
+                       LEFT JOIN metric m ON m.decl_id = d.id
+                       WHERE d.external = 0 AND d.doc IS NOT NULL ORDER BY d.id";
+            let read = |r: &Row<'_>| {
+                let doc = optional_text(r, 1)?.unwrap_or_default();
+                let text = doc.split_whitespace().collect::<Vec<_>>().join(" ");
+                Ok(Comment {
+                    id: r.get(0)?,
+                    lower: lower(&text),
+                    text,
+                    name: lower(&optional_text(r, 2)?.unwrap_or_default()),
+                    own: unsigned(r, 3)?,
+                })
+            };
+            self.or_note(
+                self.conn
+                    .prepare(sql)
+                    .and_then(|mut s| s.query_map([], read)?.collect()),
+            )
+        })
+    }
+
+    /// Steps of the proof with every word of `text` in their comment, or in their comment and their
+    /// name together. First the comments where each word found starts a word, then the steps with the
+    /// most steps of their own.
+    pub fn search_comments(&self, text: &str) -> Told {
+        let words: Vec<String> = text.split_whitespace().map(lower).collect();
+        if words.iter().all(|word| word.chars().count() < COMMENT_WORD) {
+            return Told::default();
+        }
+        let mut found: Vec<(bool, Reverse<u64>, DeclId, &Comment)> = Vec::new();
+        for comment in self.comments() {
+            let in_text = |word: &&String| comment.lower.contains(word.as_str());
+            let told: Vec<&String> = words.iter().filter(in_text).collect();
+            let all = words
+                .iter()
+                .all(|word| told.contains(&word) || comment.name.contains(word.as_str()));
+            // A word of one letter is found anywhere.
+            let long = told.iter().any(|word| word.chars().count() >= COMMENT_WORD);
+            if all && long {
+                let inside = !told.iter().all(|word| starts_a_word(&comment.lower, word));
+                found.push((inside, Reverse(comment.own), comment.id, comment));
+            }
+        }
+        found.sort_by_key(|(inside, own, id, _)| (*inside, *own, *id));
+        let shown = found.iter().take(SEARCH_SHOWN);
+        Told {
+            hits: shown.map(|(.., comment)| hit(comment, &words)).collect(),
+            total: found.len(),
+        }
+    }
+
     /// Names holding every word of `text`:
     /// 1. the names that are exactly the first word, from the proof or from the library;
     /// 2. the names that end with it, namespace aside;
@@ -1429,6 +1520,82 @@ impl Store {
                 .map(|(.., id)| id)
                 .collect(),
         }
+    }
+}
+
+/// One character for each character: a place in one text is the same in the other.
+fn lower(text: &str) -> String {
+    let one = |c: char| c.to_lowercase().next().unwrap_or(c);
+    text.chars().map(one).collect()
+}
+
+/// `word` starts a word of `text`: "ring" in "a ring", not in "covering".
+fn starts_a_word(text: &str, word: &str) -> bool {
+    text.match_indices(word)
+        .any(|(at, _)| !text[..at].ends_with(char::is_alphanumeric))
+}
+
+fn hit(comment: &Comment, words: &[String]) -> Hit {
+    let chars: Vec<char> = comment.text.chars().collect();
+    let place = |at: usize| comment.lower[..at].chars().count();
+    let first = |word: &String| {
+        let mut found = comment.lower.match_indices(word.as_str()).map(|(at, _)| at);
+        let whole = |at: &usize| !comment.lower[..*at].ends_with(char::is_alphanumeric);
+        found.clone().find(whole).or_else(|| found.next())
+    };
+    // The longest word tells the most. Some words can be in the name alone.
+    let there = words
+        .iter()
+        .filter(|word| comment.lower.contains(word.as_str()));
+    let longest = there.max_by_key(|word| word.chars().count());
+    let at = longest.and_then(first).map_or(0, place);
+    // Between two words.
+    let mut start = match at > HIT_BEFORE {
+        true => (at - HIT_BEFORE..at)
+            .find(|&i| chars[i] == ' ')
+            .map_or(at, |i| i + 1),
+        false => 0,
+    };
+    let mut end = chars.len().min(start + HIT_CHARS);
+    if end < chars.len() {
+        end = (at + 1..end)
+            .rev()
+            .find(|&i| chars[i] == ' ')
+            .unwrap_or(end);
+    } else if chars.len() <= HIT_CHARS {
+        start = 0;
+    }
+    let mut text = String::from(if start > 0 { "…" } else { "" });
+    text.extend(&chars[start..end]);
+    if end < chars.len() {
+        text.push('…');
+    }
+    let shown = lower(&text);
+    let mut places: Vec<Range<usize>> = Vec::new();
+    for word in words {
+        let short = word.chars().count() < COMMENT_WORD;
+        for (at, _) in shown.match_indices(word.as_str()) {
+            let inside = shown[..at].ends_with(char::is_alphanumeric)
+                || shown[at + word.len()..].starts_with(char::is_alphanumeric);
+            if short && inside {
+                continue;
+            }
+            let from = shown[..at].chars().count();
+            places.push(from..from + word.chars().count());
+        }
+    }
+    places.sort_by_key(|range| (range.start, range.end));
+    let mut words: Vec<Range<usize>> = Vec::new();
+    for place in places {
+        match words.last_mut() {
+            Some(last) if place.start <= last.end => last.end = last.end.max(place.end),
+            _ => words.push(place),
+        }
+    }
+    Hit {
+        id: comment.id,
+        text,
+        words,
     }
 }
 

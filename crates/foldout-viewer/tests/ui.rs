@@ -9,7 +9,7 @@ use eframe::egui::{
     self, Context, Event, Key as KeyCode, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape,
     Theme, Vec2, pos2, vec2,
 };
-use foldout_viewer::i18n::{self, Key, Lang, t};
+use foldout_viewer::i18n::{self, Key, Lang, t, tf};
 use foldout_viewer::options::Options;
 use foldout_viewer::settings::{Settings, choose_lang};
 use foldout_viewer::ui::App;
@@ -784,6 +784,7 @@ fn the_sheet_is_copied_with_the_chosen_sections() {
         Key::TermsTitle,
         Key::StatementTitle,
         Key::ProofTitle,
+        Key::SignsTitle,
     ];
     assert_eq!(titles(&first), names(&usual));
     assert!(first.contains(
@@ -808,6 +809,7 @@ fn the_sheet_is_copied_with_the_chosen_sections() {
         Key::TermsTitle,
         Key::StatementTitle,
         Key::ProofTitle,
+        Key::SignsTitle,
         Key::UsesTitle,
     ];
     assert_eq!(titles(&second), names(&chosen));
@@ -1059,7 +1061,9 @@ fn the_full_copy_tells_what_the_panel_tells() {
                 ui.click_text(t(Key::SourceTitle));
             }
             let panel = texts(&ui);
-            let known = titles(&copy);
+            // The panel has tooltips instead.
+            let mut known = titles(&copy);
+            known.retain(|title| *title != t(Key::SignsTitle));
             let order = panel.iter().map(String::as_str);
             let order: Vec<&str> = order.filter(|text| known.contains(text)).collect();
             assert_eq!(order, known, "{lang} {name:?}");
@@ -1645,13 +1649,13 @@ fn signs_and_names_of_conditions_have_a_tooltip() {
     let tree = r#"{"binders":[{"n":"u","ty":"Space","bi":"explicit","cls":"obj"},
         {"n":"hu","ty":"‖u‖ = 1","bi":"explicit","cls":"prop","p":{"t":"atom","s":"‖u‖ = 1"}}],
         "concl":{"t":"atom","s":"μHE[2] (area u) = |⟪u, u⟫| + ‖u‖"},
-        "signs":{"‖":"Norm.norm","μHE[":"Measure.scaled"," = ":"Eq","⟪":null,"|":"Gone.abs"}}"#;
+        "signs":{"‖":"Size.norm","μHE[":"Measure.scaled"," = ":"Same.as","⟪":null,"|":"Gone.abs"}}"#;
     let doc = |doc: &str| Some(doc.to_owned());
     for (name, doc) in [
         ("Theory.main", None),
-        ("Norm.norm", doc("the size of `x`.\n\nNot in the tooltip.")),
+        ("Size.norm", doc("the size of `x`.\n\nNot in the tooltip.")),
         ("Measure.scaled", doc("Measure `μHE[d]` of dimension `d`.")),
-        ("Eq", None),
+        ("Same.as", None),
         ("Space.area", doc("Area of a shape.")),
     ] {
         let root = name == "Theory.main";
@@ -1676,7 +1680,7 @@ fn signs_and_names_of_conditions_have_a_tooltip() {
     }
     f.link(
         "Theory.main",
-        &["*Norm.norm", "*Measure.scaled", "*Eq", "*Space.area"],
+        &["*Size.norm", "*Measure.scaled", "*Same.as", "*Space.area"],
     );
     let file = dir.write("signs.db", &f);
     let mut ui = Driver::new("fr", Some(&file), false, vec2(1360.0, 860.0));
@@ -1694,8 +1698,8 @@ fn signs_and_names_of_conditions_have_a_tooltip() {
     let note = t(Key::LibraryDocNote);
     for (start, piece, shown) in [
         ("Alors", "μHE[", "Measure.scaled"),
-        ("Alors", "‖", "Norm.norm"),
-        ("Alors", " = ", "Eq"),
+        ("Alors", "‖", "Size.norm"),
+        ("Alors", " = ", "Same.as"),
         ("(hu)", "hu", hint),
         ("theorem Theory", "hu", hint),
         ("theorem Theory", "μHE[", "Measure.scaled"),
@@ -1708,7 +1712,11 @@ fn signs_and_names_of_conditions_have_a_tooltip() {
         let to = place(&ui, start, piece);
         ui.hover(to);
         assert_eq!(count(&ui), before + 1, "{start} {piece}");
-        assert_eq!(ui.shows(note), ![hint, "Eq"].contains(&shown), "{piece}");
+        assert_eq!(
+            ui.shows(note),
+            ![hint, "Same.as"].contains(&shown),
+            "{piece}"
+        );
         assert!(!ui.shows("Not in the tooltip."));
         // A click leaves the reader where they are.
         ui.click(to);
@@ -1735,17 +1743,73 @@ fn signs_and_names_of_conditions_have_a_tooltip() {
     assert!(!ui.shows(note));
 }
 
+/// The names say nothing about the subject: the comments do.
+#[test]
+fn the_search_reads_the_comments() {
+    let dir = Folder::new("comments");
+    let mut f = fixture::Fixture::new("comments");
+    for (name, doc) in [
+        ("T.main", None),
+        ("T.step1", Some("The area of a covering.")),
+        (
+            "T.step2",
+            Some("Every ring has a\n  **width**, seen from the side."),
+        ),
+        ("T.width_pos", None),
+    ] {
+        f.add(fixture::Decl {
+            name: name.into(),
+            kind: "theorem",
+            root: name == "T.main",
+            doc: doc.map(str::to_owned),
+            ..fixture::Decl::default()
+        });
+    }
+    f.link("T.main", &["T.step1", "T.step2", "T.width_pos"]);
+    let file = dir.write("comments.db", &f);
+    let mut ui = Driver::new("en", Some(&file), false, LARGE);
+    // No name fits: the comments come up alone, the whole word first.
+    ui.search("ring");
+    assert!(ui.shows("In the names (0)") && ui.shows("In the comments (2)"));
+    let place = |ui: &Driver, word: &str| {
+        let found = ui.texts.iter().find(|(text, _)| text.contains(word));
+        found.unwrap_or_else(|| panic!("{word}")).1.center()
+    };
+    let whole = place(&ui, "Every ring has a **width**, seen");
+    assert!(whole.y < place(&ui, "The area of a covering.").y);
+    ui.click(whole);
+    assert!(ui.selected("T.step2"));
+    // A name fits: the names first, the comments one key away.
+    // The sheet on the right shows the comment too.
+    ui.select("T.main");
+    ui.search("width");
+    assert!(!ui.shows("Every ring has"));
+    ui.key(KeyCode::Tab, Modifiers::NONE);
+    assert!(ui.shows("Every ring has"));
+    ui.key(KeyCode::Enter, Modifiers::NONE);
+    assert!(ui.selected("T.step2"));
+    // The choice does not stay for the next search.
+    ui.search("width");
+    ui.key(KeyCode::Enter, Modifiers::NONE);
+    assert!(ui.selected("T.width_pos"));
+    ui.search("zz");
+    ui.click_text("In the comments (0)");
+    assert!(ui.shows(&tf(Key::SearchCommentsShort, &[("n", &3)])));
+    assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+}
+
 /// The library says "less-equal" of `⊆`: foldout has its own words for such a sign.
 #[test]
 fn a_sign_in_the_body_of_a_definition_has_a_tooltip() {
     let dir = Folder::new("body");
     let mut f = fixture::Fixture::new("body");
     let tree = r#"{"binders":[{"n":"s","ty":"Set","bi":"explicit","cls":"obj"}],
-        "value":"s ⊆ half ∧ s ≤ s","signs":{" ⊆ ":"LE.le"," ≤ ":"LE.le"," ∧ ":"And"}}"#;
+        "value":"s ⊆ half ∧ s ≤ s","signs":{" ⊆ ":"LE.le"," ≤ ":"Order.le"," ∧ ":"Both.and"}}"#;
     for (name, doc) in [
         ("Theory.inside", None),
         ("LE.le", Some("The less-equal relation.")),
-        ("And", Some("Both.")),
+        ("Order.le", Some("The less-equal relation.")),
+        ("Both.and", Some("Both.")),
     ] {
         let root = name == "Theory.inside";
         f.add(fixture::Decl {
@@ -1760,7 +1824,7 @@ fn a_sign_in_the_body_of_a_definition_has_a_tooltip() {
             ..fixture::Decl::default()
         });
     }
-    f.link("Theory.inside", &["LE.le", "And"]);
+    f.link("Theory.inside", &["LE.le", "Order.le", "Both.and"]);
     let file = dir.write("body.db", &f);
     let mut ui = Driver::new("fr", Some(&file), false, vec2(1360.0, 860.0));
     let (own, library) = (t(Key::SignSubset), "The less-equal relation.");
@@ -2027,7 +2091,7 @@ fn the_search_uses_the_height_of_the_window() {
         assert!(rows >= least, "{size}: {rows} rows");
 
         // More names than the list holds: it says so.
-        let count = ui.texts.iter().find(|(text, _)| text.contains("noms"));
+        let count = ui.texts.iter().find(|(text, _)| text.contains("affichés"));
         let (count, _) = count.expect("a count");
         assert!(count.ends_with("les 60 premiers sont affichés"), "{count}");
         assert!(ui.cut.iter().all(|(text, _)| !text.contains("noms")));

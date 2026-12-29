@@ -587,6 +587,7 @@ fn a_sign_of_a_constructor_is_not_looked_for_in_the_type() {
         let name = |(_, meaning)| match meaning {
             Meaning::Declaration(m) => store.brief(m.id).unwrap().display.clone(),
             Meaning::Condition => "condition".to_owned(),
+            Meaning::Language(_) => "language".to_owned(),
         };
         mentions.meanings(lean).into_iter().map(name).collect()
     };
@@ -728,6 +729,75 @@ fn search_ranks_whole_names_first() {
         .map(|(id, _)| store.brief(*id).unwrap().external)
         .collect();
     assert!(externals.is_sorted() && externals.contains(&true));
+}
+
+#[test]
+fn comments_are_searched_and_cut_around_the_words() {
+    let mut f = fixture::Fixture::new("comments");
+    let long = format!(
+        "{}the Éléments of\n a tiny WIDTH {}",
+        "before ".repeat(30),
+        "after ".repeat(60)
+    );
+    for (name, doc, external) in [
+        ("T.main", None, false),
+        ("T.far", Some(long.as_str()), false),
+        ("T.width", Some("About the bandwidth."), false),
+        ("T.end", Some("The width."), false),
+        ("Lib.width", Some("The width of the library."), true),
+    ] {
+        f.add(fixture::Decl {
+            name: name.into(),
+            kind: "theorem",
+            root: name == "T.main",
+            external,
+            doc: doc.map(str::to_owned),
+            ..fixture::Decl::default()
+        });
+    }
+    f.link("T.main", &["T.far", "T.width", "T.end"]);
+    let (_dir, store) = open(&f);
+    let found = |text: &str| {
+        let told = store.search_comments(text);
+        assert_eq!(told.total, told.hits.len());
+        told.hits
+    };
+    let list = |text: &str| {
+        names(
+            &store,
+            &found(text).iter().map(|h| h.id).collect::<Vec<_>>(),
+        )
+    };
+    // The word inside another one comes last. The library is left out.
+    assert_eq!(list("width"), ["far", "end", "width"]);
+    assert_eq!(list("éléments Width"), ["far"]);
+    // The name can hold a part of the words, not all of them.
+    assert_eq!(list("end width"), ["end"]);
+    assert!(list("far").is_empty() && list("T wi").is_empty() && list(" ").is_empty());
+    let hit = found("width").remove(0);
+    let chars: Vec<char> = hit.text.chars().collect();
+    let words: Vec<String> = hit
+        .words
+        .iter()
+        .map(|w| chars[w.clone()].iter().collect())
+        .collect();
+    assert_eq!(words, ["WIDTH"]);
+    assert!(hit.text.starts_with('…') && hit.text.ends_with('…') && chars.len() < 155);
+    assert!(
+        hit.text.contains("the Éléments of a tiny WIDTH after"),
+        "{}",
+        hit.text
+    );
+    assert_eq!(found("bandwidth about")[0].words, [0..5, 10..19]);
+    // The longest word is shown. The letter is marked where it is a word.
+    let hit = found("a width").remove(0);
+    let chars: Vec<char> = hit.text.chars().collect();
+    let words: Vec<String> = hit
+        .words
+        .iter()
+        .map(|w| chars[w.clone()].iter().collect())
+        .collect();
+    assert_eq!(words, ["a", "WIDTH"], "{}", hit.text);
 }
 
 /// A namespace that holds the word by accident does not hide the names that are about it.

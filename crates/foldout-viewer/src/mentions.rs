@@ -6,6 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
+use crate::i18n::Key;
 use crate::model::DeclId;
 use crate::names;
 use crate::signs::Signs;
@@ -22,6 +23,8 @@ pub enum Meaning {
     Declaration(Mention),
     /// Name of a condition, such as `h` in `(h : 0 < n)`.
     Condition,
+    /// Sign with a text and no declaration, such as `∀`.
+    Language(Key),
 }
 
 /// A declaration that the text can name.
@@ -68,8 +71,8 @@ impl Mentions {
     pub fn meanings(&self, lean: &str) -> Vec<(Range<usize>, Meaning)> {
         let (line, places) = one_line(lean);
         let mut out = self.named(&line);
-        let signs = self.signs_in(&line, &out).into_iter();
-        out.extend(signs.map(|(range, mention)| (range, Meaning::Declaration(mention))));
+        let signs = self.signs_in(&line, &out);
+        out.extend(signs);
         out.sort_by_key(|(range, _)| range.start);
         for (range, _) in &mut out {
             let last = line[..range.end].char_indices().next_back();
@@ -79,12 +82,12 @@ impl Mentions {
         out
     }
 
-    /// Signs of `lean` that stand for a declaration, in order, as often as they are there.
-    pub fn signs(&self, lean: &str) -> Vec<(String, Mention)> {
+    /// Signs of `lean` that can be explained, in order, as often as they are there.
+    pub fn signs(&self, lean: &str) -> Vec<(String, Meaning)> {
         let (line, _) = one_line(lean);
         let signs = self.signs_in(&line, &self.named(&line)).into_iter();
         signs
-            .map(|(range, mention)| (line[range].to_owned(), mention))
+            .map(|(range, meaning)| (line[range].to_owned(), meaning))
             .collect()
     }
 
@@ -106,14 +109,15 @@ impl Mentions {
         &self,
         line: &str,
         names: &[(Range<usize>, Meaning)],
-    ) -> Vec<(Range<usize>, Mention)> {
+    ) -> Vec<(Range<usize>, Meaning)> {
         let mut out = self.signs.find(line);
-        out.retain(|(range, mention)| {
+        out.retain(|(range, meaning)| {
             let overlaps = |(other, _): &(Range<usize>, Meaning)| {
                 other.start < range.end && range.start < other.end
             };
             let is_variable = self.variables.contains(&line[range.clone()]);
-            mention.id != self.own && !is_variable && !names.iter().any(overlaps)
+            let is_own = matches!(meaning, Meaning::Declaration(m) if m.id == self.own);
+            !is_own && !is_variable && !names.iter().any(overlaps)
         });
         out
     }
@@ -501,6 +505,7 @@ mod tests {
         let show = |(range, meaning): (Range<usize>, Meaning)| match meaning {
             Meaning::Declaration(m) => format!("{}>{}", &lean[range], m.id),
             Meaning::Condition => format!("{}?", &lean[range]),
+            Meaning::Language(_) => format!("{}!", &lean[range]),
         };
         let all: Vec<String> = mentions.meanings(lean).into_iter().map(show).collect();
         all.join(" ")
@@ -550,7 +555,10 @@ mod tests {
         let signs = m.signs("(h : ‖u‖ =\n    1) : Seed u ∧ «a‖b» = π");
         let signs: Vec<_> = signs
             .iter()
-            .map(|(sign, m)| (sign.as_str(), m.id))
+            .map(|(sign, meaning)| match meaning {
+                Meaning::Declaration(m) => (sign.as_str(), m.id),
+                other => panic!("{other:?}"),
+            })
             .collect();
         assert_eq!(signs, [("‖", 2), ("‖", 2), ("=", 3), ("=", 3)]);
     }

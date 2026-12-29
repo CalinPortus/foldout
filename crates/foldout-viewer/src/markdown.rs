@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::i18n::{Key, current, t, tf, tn};
 use crate::markup::{self, Line, Span};
-use crate::mentions::Mention;
+use crate::mentions::Meaning;
 use crate::model::PAGE;
 use crate::sheet::{self, Links, Section, Sheet};
 use crate::signs;
@@ -294,16 +294,25 @@ impl Page {
 
     /// What the tooltips of the panel say. Signs that stand for the same thing, such as `⟪` and `⟫_`,
     /// go together.
-    fn signs(&mut self, store: &Store, found: &[(String, Mention)]) {
-        let mut rows: Vec<(Vec<&str>, Rc<Brief>, Option<Key>)> = Vec::new();
-        for (sign, mention) in found {
-            let Some(brief) = store.brief(mention.id) else {
-                continue;
+    fn signs(&mut self, store: &Store, found: &[(String, Meaning)]) {
+        type Row<'a> = (Vec<&'a str>, Option<Rc<Brief>>, Option<Key>);
+        let mut rows: Vec<Row<'_>> = Vec::new();
+        for (sign, meaning) in found {
+            let (brief, own) = match meaning {
+                Meaning::Declaration(mention) => {
+                    let Some(brief) = store.brief(mention.id) else {
+                        continue;
+                    };
+                    let own = signs::own_text(sign, &brief.display).filter(|_| brief.external);
+                    (Some(brief), own)
+                }
+                Meaning::Language(key) => (None, Some(*key)),
+                Meaning::Condition => continue,
             };
-            let own = signs::own_text(sign, &brief.display).filter(|_| brief.external);
+            let id = brief.as_ref().map(|brief| brief.id);
             let same = rows
                 .iter()
-                .position(|(_, known, text)| known.id == brief.id && *text == own);
+                .position(|(_, known, text)| known.as_ref().map(|b| b.id) == id && *text == own);
             match same {
                 Some(at) => rows[at].0.push(sign.as_str()),
                 None => rows.push((vec![sign.as_str()], brief, own)),
@@ -315,7 +324,9 @@ impl Page {
             let told: Vec<String> = match own {
                 Some(key) => vec![t(*key).to_owned()],
                 None => {
-                    let doc = brief.library_doc.as_deref();
+                    let doc = brief
+                        .as_ref()
+                        .and_then(|brief| brief.library_doc.as_deref());
                     let doc = doc.map_or_else(Vec::new, markup::first_paragraph);
                     let lines = doc.iter().map(|line| spans(&line.spans));
                     lines.filter(|line| !line.is_empty()).collect()
@@ -324,8 +335,8 @@ impl Page {
             let mut told = told.into_iter();
             let facts = [
                 Some(signs.join(" ")),
-                Some(code(&brief.display)),
-                homonym(brief),
+                brief.as_ref().map(|brief| code(&brief.display)),
+                brief.as_ref().and_then(|brief| homonym(brief)),
                 told.next(),
             ];
             let facts: Vec<String> = facts.into_iter().flatten().collect();

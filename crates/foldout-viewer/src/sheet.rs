@@ -3,7 +3,7 @@
 
 use crate::i18n::{Key, Lang, current, t, tf, tn};
 use crate::markup::{self, Line, Span};
-use crate::mentions::{Mention, Mentions};
+use crate::mentions::{Meaning, Mentions};
 use crate::model::DeclId;
 use crate::names;
 use crate::store::{
@@ -140,7 +140,7 @@ impl Sheet {
     /// Signs of the statement, of the body, of the reading and of the first `terms` terms, each one
     /// once and in this order. The text of the author is left out: Lean does not tell what its signs
     /// stand for.
-    pub fn signs(&self, terms: usize) -> Vec<(String, Mention)> {
+    pub fn signs(&self, terms: usize) -> Vec<(String, Meaning)> {
         let mut out = Vec::new();
         let mut read = |mentions: &Mentions, lean: &str| {
             for sign in mentions.signs(lean) {

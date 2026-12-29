@@ -13,12 +13,11 @@ Se repérer
     Les noms de la bibliothèque Lean s'ouvrent aussi : ils se soulignent au passage de la souris.
   - Laisser la souris sur un signe (‖, ∑, μHE[) ou sur un nom : une bulle dit ce qu'il désigne.
     Dans la lecture, dans l'énoncé Lean et dans le corps d'une définition.
-    Le commentaire est celui de la bibliothèque, en anglais.
-    Quelques signes (⊆, ∉, ⊔) ont une explication écrite pour foldout.
+    Les signes courants (∀, →, ∑, ‖) ont une explication écrite pour foldout, en français.
+    Pour les autres, c'est le commentaire de la bibliothèque, en anglais.
     Sur le nom d'une condition, comme hu, la bulle dit à quoi il sert.
     Pas de bulle sur :
-      un signe qui a plusieurs sens dans la même fiche (souvent ↑) ;
-      les signes du langage lui-même (→, ∀, ↦) ;
+      un signe qui a plusieurs sens dans la même fiche ;
       une variable, comme x ;
       la section Code source Lean.
   - Démonstration, pas à pas : ce que fait l'auteur ou l'autrice à chaque pas, en français.
@@ -47,6 +46,8 @@ Se repérer
     Un théorème qui ne fait qu'en emballer un plus gros n'y est pas. Le point est l'étape sélectionnée.
     Pas de carte dans une fenêtre étroite : l'élargir, ou cacher les listes avec le bouton ☰.
   - Molette : zoomer. Glisser : se déplacer. Ctrl+F : chercher.
+  - Chercher : deux listes, les noms et les commentaires écrits par les auteurs et autrices. Tab passe de l'une à l'autre.
+    Les commentaires sont dans leur langue, le plus souvent en anglais.
   - Changer de langue : liste en haut à droite.
 
 Contenu
