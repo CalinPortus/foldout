@@ -1,6 +1,6 @@
 # foldout
 
-Explorer for giant Lean proofs: navigable graph, progressive unfolding, statements read in plain language.
+Explorer for giant Lean proofs: navigable graph, progressive unfolding, statements and proofs read in plain language.
 
 Status: proof of concept.
 
@@ -12,6 +12,14 @@ Status: proof of concept.
 A whole proof unfolded: "Covering a tetrahedron with cylinders", 200 steps.
 
 ![A proof of 200 steps, all unfolded](docs/images/unfolded.png)
+
+A proof read step by step. Each blue name opens its sheet.
+
+![A proof of abc, one sentence for each step of the author](docs/images/proof.png)
+
+Search in the names, in the comments and in the texts of the files.
+
+![A search that no name answers, found in the comments](docs/images/search.png)
 
 A step and its sheet: the author's comment, the explanation of the file, the statement put into words.
 
@@ -79,6 +87,21 @@ A step and its sheet: the author's comment, the explanation of the file, the sta
 
 - Mathlib, `openai/math` and `lsernau/abc-lean` are under Apache-2.0.
 - The two short editions say that no person has read them in full.
+
+## What foldout tells
+
+| What | Comes from | How far to trust it |
+|---|---|---|
+| statement, links between steps, axioms used | Lean | exact |
+| weight of a step, what uses it, what it rests on | computed from these links | exact |
+| same statement already in the library | strict comparison | sure when found, some are missed |
+| statement in plain words | fixed rules | the Lean statement is the reference |
+| proof, step by step | fixed rules on the text of the author | tells what is done, not what is left to prove |
+| comments, explanations of the files | the authors | not checked by Lean |
+
+- Exact: faithful to what Lean checked. It does not say that the statement means what its name suggests.
+- The plan of a proof, the "how", can be read there. Where an idea comes from, the "why", most often stays in the paper: see the [blind tests](docs/research/blind-tests.md).
+- Any SQLite tool can ask the same questions: see [requests](docs/architecture.md#ask-the-database-yourself).
 
 ## Architecture
 
@@ -240,21 +263,21 @@ What foldout puts into words today:
 |---|---|---|
 | statement: what is given, what is claimed | arguments, hypotheses, conclusion | yes |
 | definition: what an object means | `def`, `structure` | yes |
-| proof: why the claim holds | the text after `:= by` | no, shown as Lean code |
+| proof: what the author does | the text after `:= by` | yes, one sentence for each step that a rule knows |
 
 - For a proof, a sheet also lists the steps it uses.
-- For a proof with its source text, a sheet tells each step of the author in one sentence: `obtain`, `use`, `rw`…
-- These sentences come from the text alone: they do not tell what is left to prove after a step.
-- A step that no rule knows stays in Lean.
+- The sentences about a proof need its source text. They come from this text alone: they do not tell what is left to prove after a step.
+- A step that no rule knows stays in Lean: 1,294 of 212,837 lines in the five large samples.
+- Not read: proofs written as an equation by cases (`| 0 => …`).
+- A proof of one line can be followed to the step it names, three steps at most.
 - When the file of a step starts with an explanation, the sheet shows it.
   - It is the text that comes with the proof, not written by foldout. Lean does not check it.
   - `foldout import --src` reads it.
 
-What could be done for the proofs. Not started, not decided:
+What could be added for the steps where Lean works by itself. Not started, not decided:
 
 | Command in a proof | What it does | What foldout could show |
 |---|---|---|
-| `obtain`, `use`, `rw` | take an object, give an object, replace an expression by an equal one | the action in one sentence, not the reason for it |
 | `simp`, `aesop` | Lean searches by itself | the theorems it found |
 | `ring`, `linarith` | Lean calculates by itself | the calculation |
 | `omega` | Lean solves a problem on whole numbers by itself | nothing useful: its trace is unreadable |

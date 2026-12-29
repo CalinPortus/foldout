@@ -4,7 +4,9 @@
 - The section of a version becomes the text of its GitHub release.
 - Write a line here with each change that a person using foldout can see.
 
-## Unreleased
+## 0.2.0
+
+A proof is now read step by step, and a map shows its shape.
 
 ### Read a proof
 
@@ -22,6 +24,13 @@
 - The tooltip of a step tells how many steps use it.
 - Fixed: a statement grouped in a Lean class was named without the notions it rests on.
 - Fixed: a step used by hundreds of others took hundreds of megabytes of memory in a large graph.
+
+### Known limits
+
+- The reading of a proof tells what the author does, not what is left to prove after each step.
+- A step that no rule knows stays in Lean: 1,294 of 212,837 lines in the five large samples.
+- The comments and the explanations are in the language of the authors, most often English. Lean does not check them.
+- The viewer is built for Windows 64-bit only.
 
 ## 0.1.0
 
