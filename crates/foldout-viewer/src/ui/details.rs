@@ -51,6 +51,8 @@ pub struct DetailsPanel {
     sheet_copied: Done,
     /// Shown apart from the roots.
     pub apart: bool,
+    /// Shows the proof that a proof of one line refers to. Stays from one step to the next.
+    pub follow: bool,
     /// Check runs: offset of the panel.
     pub scroll: Option<f32>,
     /// Check runs: opens the menu of the copy.
@@ -68,6 +70,7 @@ impl DetailsPanel {
             id,
             sheet: id.and_then(|id| Sheet::load(store, id)),
             apart: self.apart,
+            follow: self.follow,
             scroll: self.scroll,
             ..Self::default()
         };
@@ -189,7 +192,9 @@ impl DetailsPanel {
                 let mentions = Some((store, &details.printed_mentions));
                 lean_block(ui, value.trim_end(), &mut self.whole.value, mentions);
             }
-            Section::Proof => return proof(ui, store, sheet, &mut self.whole.proof),
+            Section::Proof => {
+                return proof(ui, store, sheet, &mut self.whole.proof, &mut self.follow);
+            }
             // Each sign has a tooltip.
             Section::Signs => {}
             Section::File => file(ui, details, &mut self.whole.file),
@@ -437,7 +442,13 @@ fn axiom_warnings(ui: &mut Ui, details: &Details) {
 }
 
 /// Steps of the proof: the first ones, then all of them on demand.
-fn proof(ui: &mut Ui, store: &Store, sheet: &Sheet, whole: &mut bool) -> Option<DeclId> {
+fn proof(
+    ui: &mut Ui,
+    store: &Store,
+    sheet: &Sheet,
+    whole: &mut bool,
+    follow: &mut bool,
+) -> Option<DeclId> {
     let (proof, mentions) = sheet.proof.as_ref()?;
     let palette = colors(ui.visuals());
     heading(ui, Section::Proof);
@@ -446,7 +457,7 @@ fn proof(ui: &mut Ui, store: &Store, sheet: &Sheet, whole: &mut bool) -> Option<
         false => sheet::proof_lines(proof),
     };
     let lines = &proof.lines[..shown];
-    let clicked = widgets::linked_prose(ui, lines, Some((store, mentions)));
+    let mut clicked = widgets::linked_prose(ui, lines, Some((store, mentions)));
     if sheet::proof_lines(proof) < proof.lines.len() {
         let label = match *whole {
             true => t(Key::ShowLess).to_owned(),
@@ -456,7 +467,31 @@ fn proof(ui: &mut Ui, store: &Store, sheet: &Sheet, whole: &mut bool) -> Option<
             *whole = !*whole;
         }
     }
-    for note in sheet::proof_notes(proof) {
+    if !sheet.follows.is_empty() {
+        ui.checkbox(follow, small(t(Key::ProofFollow), palette))
+            .on_hover_text(tf(Key::ProofFollowHint, &[("n", &sheet::FOLLOW_MAX)]));
+    }
+    for next in sheet.follows.iter().filter(|_| *follow) {
+        let Some(brief) = store.brief(next.id) else {
+            continue;
+        };
+        ui.push_id(("follow", next.id), |ui| {
+            ui.add_space(4.0);
+            if decl_row(ui, &brief, RowStyle::default()).clicked() {
+                clicked = Some(next.id);
+            }
+            let shown = sheet::proof_lines(&next.proof);
+            let lines = &next.proof.lines[..shown];
+            let link = widgets::linked_prose(ui, lines, Some((store, &next.mentions)));
+            clicked = clicked.or(link);
+            if shown < next.proof.lines.len() {
+                ui.add(Label::new(small(t(Key::ProofFollowCut), palette)).wrap());
+            }
+        });
+    }
+    let follows = sheet.follows.iter().filter(|_| *follow);
+    let read = std::iter::once(proof).chain(follows.map(|next| &next.proof));
+    for note in sheet::proof_notes(read) {
         ui.add(Label::new(small(note, palette).italics()).wrap());
     }
     clicked

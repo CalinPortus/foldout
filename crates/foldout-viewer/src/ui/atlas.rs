@@ -276,6 +276,7 @@ impl Atlas {
             Step::Search(text) => self.search.open_with(text),
             Step::Scroll(offset) => self.details.scroll = Some(offset),
             Step::Copy => self.details.open_copy = true,
+            Step::Follow => self.details.follow = true,
             Step::Legend => self.canvas.legend = true,
             Step::UnfoldAll => self.unfold_all(),
             Step::Fit => self.canvas.aim(Goal::Fit),

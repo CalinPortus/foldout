@@ -9,6 +9,7 @@
 ### Read a proof
 
 - Proof, step by step: one sentence for each step that the author wrote (`obtain`, `use`, `rw` and about a hundred others), with links to the steps it names. The copy has it too.
+- Follow the references: when a proof is one line that names another step, show the proof of that step in place. An option, three proofs at most. The full copy does it too.
 - Map beside a large graph: its shape, the part on screen, the steps used the most and the theorems that gather the most steps. Click or drag to move.
 - Lemmas told apart from theorems, when the author wrote `lemma`: in the graph, the sheets, the lists and the copies.
 - Backbone tab: a box to leave out the lemmas.

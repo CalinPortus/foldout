@@ -122,7 +122,16 @@ pub fn page(store: &Store, meta: &Meta, sheet: &Sheet, apart: bool, choice: &Cho
                 if shown < proof.lines.len() {
                     page.add(t(Key::ProofCut));
                 }
-                for note in sheet::proof_notes(proof) {
+                // The short copy stops at the names.
+                let follows = || sheet.follows.iter().filter(|_| choice.full);
+                for next in follows() {
+                    if let Some(brief) = store.brief(next.id) {
+                        page.add(format!("### {}", code(&brief.display)));
+                    }
+                    page.prose(&next.proof.lines);
+                }
+                let read = std::iter::once(proof).chain(follows().map(|next| &next.proof));
+                for note in sheet::proof_notes(read) {
                     page.add(format!("*{note}*"));
                 }
             }

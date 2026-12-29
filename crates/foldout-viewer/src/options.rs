@@ -43,6 +43,7 @@ pub enum Step {
     Scroll(f32),
     /// Opens the menu of the copy. Copies nothing: the clipboard belongs to the user.
     Copy,
+    Follow,
     Legend,
     Fit,
     /// Leaves a pointer at this place of the window, for its tooltip. The one of the user stays free.
@@ -77,6 +78,7 @@ impl Options {
                 "--search" => out.steps.push(Step::Search(value())),
                 "--scroll" => out.steps.extend(value().parse().ok().map(Step::Scroll)),
                 "--copy" => out.steps.push(Step::Copy),
+                "--follow" => out.steps.push(Step::Follow),
                 "--legend" => out.steps.push(Step::Legend),
                 "--fit" => out.steps.push(Step::Fit),
                 "--point" => out.steps.extend(parse_size(&value()).map(Step::Point)),

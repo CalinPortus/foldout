@@ -201,6 +201,39 @@ fn a_long_proof_is_cut_in_the_short_copy() {
     assert!(full.contains(t(Key::ProofNote)));
 }
 
+/// The full copy goes to the proof with steps. Two steps that name each other do not loop.
+#[test]
+fn the_full_copy_follows_a_proof_of_one_line() {
+    let mut f = Fixture::new("follow");
+    for name in ["P.main", "P.a", "P.b"] {
+        f.add(Decl {
+            name: name.into(),
+            kind: "theorem",
+            root: name == "P.main",
+            ..Decl::default()
+        });
+    }
+    f.link("P.main", &["P.a"]);
+    f.link("P.a", &["P.b"]);
+    f.link("P.b", &["P.a"]);
+    for (name, source) in [
+        ("P.main", "theorem main : A := a h"),
+        ("P.a", "theorem a : A := by exact b h"),
+        ("P.b", "lemma b : A := a k"),
+    ] {
+        f.get(name).source = Some(source.into());
+    }
+    let full = copy(&f, "P.main", only(Section::Proof, true));
+    assert_eq!(full.matches("### ").count(), 2, "{full}");
+    assert!(full.contains("### `P.a`") && full.contains("### `P.b`"));
+    assert_eq!(full.matches(t(Key::ProofNote)).count(), 1);
+    let short = copy(&f, "P.main", only(Section::Proof, false));
+    assert!(
+        short.contains("`a h`") && !short.contains("### "),
+        "{short}"
+    );
+}
+
 /// The text is about the file: the copy says so, and says when it is cut.
 #[test]
 fn the_text_of_the_file_is_told_apart() {

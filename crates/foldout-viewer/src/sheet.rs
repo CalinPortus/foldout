@@ -17,6 +17,8 @@ const UNFINISHED: &str = "sorryAx";
 const TERMS_LINES: usize = 14;
 /// Lines of a proof shown at once.
 pub const PROOF_LINES: usize = 24;
+/// Proofs shown after the one of the sheet. Few chains are longer: 1 in 20 in the large samples.
+pub const FOLLOW_MAX: usize = 3;
 
 /// Parts of a sheet that a reader can take or leave.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +97,13 @@ impl Links {
     }
 }
 
+/// Proof of the theorem that the line before names first.
+pub struct Follow {
+    pub id: DeclId,
+    pub proof: Proof,
+    pub mentions: Mentions,
+}
+
 pub struct Sheet {
     pub details: Details,
     pub terms: Terms,
@@ -102,6 +111,9 @@ pub struct Sheet {
     pub used_by: Links,
     /// Reading of the proof, and what it can name.
     pub proof: Option<(Proof, Mentions)>,
+    /// When the proof is one line that names another theorem: the proof of that one, and so on.
+    /// A chain, never a tree: one theorem after each line.
+    pub follows: Vec<Follow>,
     /// The Lean texts hold a sign that can be explained.
     signed: bool,
 }
@@ -115,15 +127,12 @@ impl Sheet {
             used_by: Links::new(store, store.used_by(id)),
             signed: false,
             proof: None,
+            follows: Vec::new(),
         };
-        let theorem = matches!(sheet.details.brief.kind, Kind::Theorem | Kind::Lemma);
-        let source = sheet.details.source.as_deref().filter(|_| theorem);
-        let display = &sheet.details.brief.display;
-        let source = source.filter(|source| tactics::is_about(source, display));
-        sheet.proof = source.and_then(tactics::read).map(|proof| {
-            let mentions = store.proof_mentions(id, &proof.locals);
-            (proof, mentions)
-        });
+        sheet.proof = read_proof(store, &sheet.details);
+        if let Some((proof, mentions)) = &sheet.proof {
+            sheet.follows = follow(store, id, proof, mentions);
+        }
         sheet.signed = !sheet.signs(usize::MAX).is_empty();
         Some(sheet)
     }
@@ -292,6 +301,62 @@ pub fn lines_of(reading: &Reading) -> Vec<Line> {
     lines
 }
 
+fn read_proof(store: &Store, details: &Details) -> Option<(Proof, Mentions)> {
+    let brief = &details.brief;
+    if !is_theorem(brief) {
+        return None;
+    }
+    let source = details.source.as_deref()?;
+    let source = Some(source).filter(|source| tactics::is_about(source, &brief.display))?;
+    let proof = tactics::read(source)?;
+    let mentions = store.proof_mentions(brief.id, &proof.locals);
+    Some((proof, mentions))
+}
+
+fn is_theorem(brief: &Brief) -> bool {
+    matches!(brief.kind, Kind::Theorem | Kind::Lemma)
+}
+
+/// Stops at the first proof that has steps, at one that cannot be read, or at [`FOLLOW_MAX`].
+fn follow(store: &Store, id: DeclId, proof: &Proof, mentions: &Mentions) -> Vec<Follow> {
+    let mut seen = vec![id];
+    let mut out: Vec<Follow> = Vec::new();
+    while out.len() < FOLLOW_MAX {
+        let (proof, mentions) = match out.last() {
+            Some(last) => (&last.proof, &last.mentions),
+            None => (proof, mentions),
+        };
+        let next = named_first(store, proof, mentions).filter(|id| !seen.contains(id));
+        let read = next.and_then(|id| Some((id, read_proof(store, &store.details(id)?)?)));
+        let Some((id, (proof, mentions))) = read else {
+            break;
+        };
+        seen.push(id);
+        out.push(Follow {
+            id,
+            proof,
+            mentions,
+        });
+    }
+    out
+}
+
+/// First theorem of the project that a proof of one line names.
+fn named_first(store: &Store, proof: &Proof, mentions: &Mentions) -> Option<DeclId> {
+    let [line] = proof.lines.as_slice() else {
+        return None;
+    };
+    let lean = line.spans.iter().filter_map(|span| match span {
+        Span::Lean(text) => Some(text),
+        Span::Text(_) => None,
+    });
+    let mut named = lean.flat_map(|text| mentions.find(text));
+    named.find_map(|(_, mention)| {
+        let brief = store.brief(mention.id)?;
+        (!brief.external && is_theorem(&brief)).then_some(mention.id)
+    })
+}
+
 /// Lines of a proof shown at once. A cut that hides little is not worth a click.
 pub fn proof_lines(proof: &Proof) -> usize {
     match proof.lines.len() {
@@ -300,8 +365,9 @@ pub fn proof_lines(proof: &Proof) -> usize {
     }
 }
 
-pub fn proof_notes(proof: &Proof) -> Vec<String> {
-    let unread = (proof.unread > 0).then(|| tn(Key::ProofUnread, proof.unread as u64));
+pub fn proof_notes<'a>(proofs: impl Iterator<Item = &'a Proof>) -> Vec<String> {
+    let unread: usize = proofs.map(|proof| proof.unread).sum();
+    let unread = (unread > 0).then(|| tn(Key::ProofUnread, unread as u64));
     let note = t(Key::ProofNote).to_owned();
     unread.into_iter().chain([note]).collect()
 }

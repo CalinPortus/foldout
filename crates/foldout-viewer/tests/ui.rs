@@ -2550,6 +2550,53 @@ fn a_proof_is_read_step_by_step() {
     assert!(!ui.shows(t(Key::ProofTitle)), "no text, no section");
 }
 
+/// `main` to `s5`, each one a line that names the next.
+fn chain() -> fixture::Fixture {
+    let mut f = fixture::Fixture::new("Chain");
+    let names = ["main", "s1", "s2", "s3", "s4", "s5"];
+    for name in names {
+        f.add(fixture::Decl {
+            name: format!("S.{name}"),
+            kind: "theorem",
+            root: name == "main",
+            ..fixture::Decl::default()
+        });
+    }
+    for pair in names.windows(2) {
+        f.link(&format!("S.{}", pair[0]), &[&format!("S.{}", pair[1])]);
+        let source = format!("theorem {} : P :=\n  {} h", pair[0], pair[1]);
+        f.get(&format!("S.{}", pair[0])).source = Some(source);
+    }
+    f
+}
+
+/// A box, closed at first. Never more than three proofs, and it stops at the first with steps.
+#[test]
+fn a_proof_of_one_line_can_be_followed() {
+    let dir = Folder::new("follow");
+    let mut f = chain();
+    let long = dir.write("long.db", &f);
+    f.get("S.s2").source = Some("theorem s2 : P := by\n  intro z\n  exact s3 z".into());
+    let short = dir.write("short.db", &f);
+    for (file, last, hidden) in [(&long, "s4", "s5 h h"), (&short, "s3 z", "s4 h")] {
+        let mut ui = Driver::new("en", Some(file), false, LARGE);
+        ui.select("S.main");
+        let panel = |ui: &Driver, word: &str| {
+            let right = ui.canvas().right();
+            let mut texts = ui.texts.iter();
+            texts.any(|(text, rect)| rect.left() > right && text.contains(word))
+        };
+        assert!(panel(&ui, "s1 h") && !panel(&ui, "s2 h"));
+        ui.click_text(t(Key::ProofFollow));
+        assert!(panel(&ui, "s2 h") && panel(&ui, last));
+        assert!(!panel(&ui, hidden));
+        // The choice stays from one step to the next.
+        ui.select("S.s1");
+        assert!(panel(&ui, last));
+        assert!(ui.cut.is_empty(), "{:?}", ui.cut);
+    }
+}
+
 /// Two main theorems: each one has its part. A library entry shown under another step too.
 #[test]
 fn a_cluster_among_several_theorems_and_the_library() {
