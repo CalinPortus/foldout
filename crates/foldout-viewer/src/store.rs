@@ -1240,15 +1240,22 @@ impl Store {
     }
 
     /// Links between the steps of the proof, and from them to the library.
+    /// `metric` holds the steps, all of them and nothing else. A look at `decl` for each link reads
+    /// the wide table many times over: a proof with millions of links would not open.
     pub fn network(&self) -> Links {
-        let sql = "SELECT src_id, dst_id, d.external FROM dep
-                   JOIN decl s ON s.id = src_id JOIN decl d ON d.id = dst_id
-                   WHERE s.external = 0";
+        let steps: HashSet<DeclId> = self
+            .ids("SELECT decl_id FROM metric", [])
+            .into_iter()
+            .collect();
+        let sql = "SELECT src_id, dst_id FROM dep";
         self.or_note(self.conn.prepare(sql).and_then(|mut s| {
             let mut links = Links::default();
             let mut rows = s.query([])?;
             while let Some(r) = rows.next()? {
-                links.add(r.get(0)?, r.get(1)?, r.get(2)?);
+                let (user, used) = (r.get(0)?, r.get(1)?);
+                if steps.contains(&user) {
+                    links.add(user, used, !steps.contains(&used));
+                }
             }
             Ok(links)
         }))

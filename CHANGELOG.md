@@ -4,6 +4,10 @@
 - The section of a version becomes the text of its GitHub release.
 - Write a line here with each change that a person using foldout can see.
 
+## Unreleased
+
+- Fixed: a proof with millions of links took more than 40 seconds to open. A proof of 43,687 steps and 3.7 million links now opens in about 10 seconds.
+
 ## 0.2.0
 
 A proof is now read step by step, and a map shows its shape.
