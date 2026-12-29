@@ -252,19 +252,28 @@ fn by_cases(text: &str) -> bool {
 
 /// The text of a generated theorem can be the one of the theorem it comes from.
 pub fn is_about(source: &str, display: &str) -> bool {
+    keyword(source, display).is_some()
+}
+
+/// The author wrote `lemma`, not `theorem`. The same thing for Lean.
+pub fn is_lemma(source: &str, display: &str) -> bool {
+    source.contains("lemma") && keyword(source, display) == Some("lemma")
+}
+
+/// `theorem` or `lemma`: the word that opens the text, when the text is about `display`.
+fn keyword(source: &str, display: &str) -> Option<&'static str> {
     let text = without_comments(source);
     let mut words = text.split_whitespace();
-    let name = words
-        .find(|word| matches!(*word, "theorem" | "lemma"))
-        .and_then(|_| words.next());
+    let keyword = words.find_map(|word| ["theorem", "lemma"].into_iter().find(|k| *k == word))?;
     let plain = |name: &str| name.replace(['«', '»'], "");
-    let name = plain(name.unwrap_or_default());
+    let name = plain(words.next()?);
     let name = name.trim_start_matches("_root_.");
     let end = name.find(|c| "({[:".contains(c)).unwrap_or(name.len());
     let name = name[..end].trim_end_matches('.');
     let display = plain(display);
     let before = display.strip_suffix(name);
-    !name.is_empty() && before.is_some_and(|before| before.is_empty() || before.ends_with('.'))
+    let same = before.is_some_and(|before| before.is_empty() || before.ends_with('.'));
+    (same && !name.is_empty()).then_some(keyword)
 }
 
 /// `head`, then what follows `word`.
@@ -1444,6 +1453,13 @@ termination_by n";
         assert!(is_about("lemma t.{u}: Q := a", "t"));
         assert!(!is_about("@[ext] theorem ext : a = b := c", "Sub.ext_iff"));
         assert!(!is_about("theorem xt : a := c", "ext"));
+        assert!(is_lemma(
+            "/-- theorem -/ @[simp] private lemma «t» : Q := a",
+            "A.t"
+        ));
+        assert!(!is_lemma("/-- lemma t -/ theorem t : Q := a", "t"));
+        assert!(!is_lemma("theorem t : Q := lemma t", "t"));
+        assert!(!is_lemma("lemma s : Q := a", "t"));
     }
 
     #[test]

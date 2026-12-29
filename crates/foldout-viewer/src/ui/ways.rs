@@ -13,7 +13,7 @@ use super::widgets::{RowStyle, decl_row, fold_arrow};
 use crate::i18n::{Key, num, t, tf, tn};
 use crate::model::DeclId;
 use crate::names::last_component;
-use crate::store::{OpenError, Ranked, Ranking, Store};
+use crate::store::{Kind, OpenError, Ranked, Ranking, Store};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -369,8 +369,8 @@ impl Ways {
                         continue;
                     };
                     let kind = || t(brief.kind.label()).to_owned();
-                    let facts = match ranking {
-                        // Every key step is a theorem: the kind would only take room.
+                    let mut facts = match ranking {
+                        // Every key step is proved: only the word of the author tells more.
                         Ranking::Pivotal => vec![
                             tn(Key::RowServes, brief.downstream),
                             tf(Key::RowRests, &[("n", &num(brief.upstream))]),
@@ -382,6 +382,9 @@ impl Ways {
                         }
                         Ranking::Twins => vec![kind()],
                     };
+                    if ranking == Ranking::Pivotal && brief.kind == Kind::Lemma {
+                        facts.insert(0, kind());
+                    }
                     let style = RowStyle {
                         selected: selected == Some(*id),
                         facts,

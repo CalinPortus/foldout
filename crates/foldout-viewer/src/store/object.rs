@@ -157,19 +157,20 @@ fn read_piece(r: &Row<'_>, owner: &str) -> rusqlite::Result<Piece> {
         (Some(first), Some(last)) if first > 0 && last >= first => last - first + 1,
         _ => 0,
     };
+    let source = text(10)?;
     Ok(Piece {
         id: r.get(0)?,
         name: names::inside(&display, owner)
             .unwrap_or(&display)
             .to_owned(),
-        kind: Kind::new(&kind, text(3)?.as_deref()),
+        kind: Kind::new(&kind, text(3)?.as_deref()).written(source.as_deref(), &display),
         proved: kind == "theorem",
         module: text(4)?.unwrap_or_default(),
         lines: u64::try_from(lines).unwrap_or_default(),
         statement: text(7)?,
         value: text(8)?,
         doc: text(9)?,
-        source: text(10)?,
+        source,
         serves: unsigned(r, 11)?,
         own: unsigned(r, 12)?,
     })

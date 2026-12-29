@@ -111,7 +111,7 @@ impl Look {
             return Self::Library;
         }
         match brief.kind {
-            Kind::Theorem => Self::Theorem,
+            Kind::Theorem | Kind::Lemma => Self::Theorem,
             Kind::Instance if brief.proved => Self::Theorem,
             Kind::Definition | Kind::Abbreviation | Kind::Instance | Kind::Opaque => {
                 Self::Definition

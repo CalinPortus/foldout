@@ -117,6 +117,7 @@ pub static CATALOGUE: Catalogue = Catalogue {
         (Close, "Fermer"),
         // Kinds
         (KindTheorem, "Théorème"),
+        (KindLemma, "Lemme"),
         (KindDefinition, "Définition"),
         (KindAbbreviation, "Abréviation"),
         (KindStructure, "Structure"),
@@ -131,6 +132,10 @@ pub static CATALOGUE: Catalogue = Catalogue {
         (KindQuotient, "Primitive de quotient"),
         (KindOther, "Déclaration"),
         (KindMain, "Théorème principal"),
+        (
+            HintLemma,
+            "Un théorème que l'auteur appelle lemme : souvent une étape intermédiaire. Pour Lean, c'est la même chose.",
+        ),
         (
             HintAbbreviation,
             "Un nom court pour une expression plus longue.",
@@ -194,7 +199,7 @@ pub static CATALOGUE: Catalogue = Catalogue {
             "Ce fichier n'indique aucun théorème principal.\nChoisir une entrée dans les listes de gauche, ou chercher un nom avec Ctrl+F.",
         ),
         (LegendTitle, "Légende"),
-        (LegendTheorem, "Théorème : un énoncé démontré"),
+        (LegendTheorem, "Théorème ou lemme : un énoncé démontré. Le mot est celui de l'auteur, Lean ne fait pas de différence"),
         (LegendDefinition, "Définition : le sens exact d'une notion"),
         (
             LegendType,

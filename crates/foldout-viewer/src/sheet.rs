@@ -116,7 +116,7 @@ impl Sheet {
             signed: false,
             proof: None,
         };
-        let theorem = sheet.details.brief.kind == Kind::Theorem;
+        let theorem = matches!(sheet.details.brief.kind, Kind::Theorem | Kind::Lemma);
         let source = sheet.details.source.as_deref().filter(|_| theorem);
         let display = &sheet.details.brief.display;
         let source = source.filter(|source| tactics::is_about(source, display));

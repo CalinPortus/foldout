@@ -87,6 +87,7 @@ reference! {
 
     // Kinds
     KindTheorem = "Theorem",
+    KindLemma = "Lemma",
     KindDefinition = "Definition",
     KindAbbreviation = "Abbreviation",
     KindStructure = "Structure",
@@ -101,6 +102,7 @@ reference! {
     KindQuotient = "Quotient primitive",
     KindOther = "Declaration",
     KindMain = "Main theorem",
+    HintLemma = "A theorem that its author calls a lemma: often a step on the way. For Lean it is the same thing.",
     HintAbbreviation = "A short name for a longer expression.",
     HintStructure = "Data, conditions, or both, put together under one name.",
     HintClass = "A list of operations, rules or properties that Lean can find by itself.",
@@ -126,7 +128,7 @@ reference! {
     TrailHint = "Back to this step",
     CanvasNoRoot = "This file names no main theorem.\nPick an entry in the lists on the left, or search a name with Ctrl+F.",
     LegendTitle = "Legend",
-    LegendTheorem = "Theorem: a proved statement",
+    LegendTheorem = "Theorem or lemma: a proved statement. The word is the author's, Lean makes no difference",
     LegendDefinition = "Definition: the exact meaning of a notion",
     LegendType = "Structure or type: a kind of object or a property",
     LegendAxiom = "Axiom: accepted without proof",

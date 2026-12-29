@@ -1471,6 +1471,73 @@ fn a_class_that_is_a_property_is_opened() {
     );
 }
 
+/// Lean keeps no trace of the word: only the source text tells.
+#[test]
+fn a_lemma_is_told_from_a_theorem() {
+    let mut f = proof(&[
+        ("P.main", "theorem", None, "theorem P.main : A"),
+        ("P.A", "def", None, "def P.A : Prop"),
+        ("P.A.small", "theorem", None, "theorem P.A.small : A"),
+        ("P.A.big", "theorem", None, "theorem P.A.big : A"),
+        ("P.A.field", "theorem", None, "theorem P.A.field : A"),
+    ]);
+    for (name, source) in [
+        ("P.main", "lemma main : A := small"),
+        (
+            "P.A.small",
+            "/-- A theorem. -/\n@[simp] lemma A.small : A := by\n  trivial",
+        ),
+        (
+            "P.A.big",
+            "/-- After the lemma. -/\ntheorem A.big : A := small",
+        ),
+        // Text of another declaration.
+        ("P.A.field", "lemma other : A := small"),
+    ] {
+        f.get(name).source = Some(source.into());
+    }
+    let (_dir, store) = open(&f);
+    let label = |name: &str| store.brief(store.find(name).unwrap()).unwrap().kind_label();
+    assert_eq!(label("P.main"), Key::KindMain);
+    assert_eq!(label("P.A.small"), Key::KindLemma);
+    assert_eq!(label("P.A.big"), Key::KindTheorem);
+    assert_eq!(label("P.A.field"), Key::KindTheorem);
+    // The export says the same, and a lemma has the sections of a theorem.
+    let object = store.object(store.find("P.A").unwrap());
+    let kinds: Vec<_> = object.theorems.iter().map(|p| (&*p.name, p.kind)).collect();
+    assert!(kinds.contains(&("small", Kind::Lemma)), "{kinds:?}");
+    assert!(kinds.contains(&("big", Kind::Theorem)), "{kinds:?}");
+    let sheet = crate::sheet::Sheet::load(&store, store.find("P.A.small").unwrap()).unwrap();
+    assert!(sheet.proof.is_some());
+}
+
+/// `FOLDOUT_FILE=abc.db cargo test --lib -- --ignored --nocapture count_the_lemmas`.
+#[test]
+#[ignore = "needs a file"]
+fn count_the_lemmas() {
+    let store = Store::open(Path::new(&std::env::var("FOLDOUT_FILE").unwrap())).unwrap();
+    let mut s = store
+        .conn
+        .prepare("SELECT id FROM decl WHERE external = 0 ORDER BY id")
+        .unwrap();
+    let ids: Vec<DeclId> = s
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let start = std::time::Instant::now();
+    let kinds: Vec<_> = ids
+        .iter()
+        .map(|id| store.brief(*id).unwrap().kind)
+        .collect();
+    let count = |kind| kinds.iter().filter(|k| **k == kind).count();
+    let (lemmas, theorems) = (count(Kind::Lemma), count(Kind::Theorem));
+    println!(
+        "{lemmas} lemmas, {theorems} theorems, {:?}",
+        start.elapsed()
+    );
+}
+
 #[test]
 fn a_twin_named_by_the_compiler_is_left_out() {
     let mut f = fixture::small();

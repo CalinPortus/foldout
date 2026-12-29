@@ -14,6 +14,7 @@ use crate::mentions::{Mention, Mentions, Used};
 use crate::model::{Children, DeclId, Links, Source};
 use crate::names;
 use crate::signs::Signs;
+use crate::tactics;
 
 mod backbone;
 mod object;
@@ -84,6 +85,8 @@ impl OpenError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Theorem,
+    /// A theorem that its author calls a lemma. Only the source text tells.
+    Lemma,
     Definition,
     Abbreviation,
     Structure,
@@ -117,9 +120,18 @@ impl Kind {
         }
     }
 
+    /// With the word of the author, read in the source text.
+    fn written(self, source: Option<&str>, display: &str) -> Self {
+        match (self, source) {
+            (Self::Theorem, Some(source)) if tactics::is_lemma(source, display) => Self::Lemma,
+            _ => self,
+        }
+    }
+
     pub fn label(self) -> Key {
         match self {
             Self::Theorem => Key::KindTheorem,
+            Self::Lemma => Key::KindLemma,
             Self::Definition => Key::KindDefinition,
             Self::Abbreviation => Key::KindAbbreviation,
             Self::Structure => Key::KindStructure,
@@ -139,6 +151,7 @@ impl Kind {
     pub fn hint(self) -> Option<Key> {
         Some(match self {
             Self::Theorem | Self::Definition | Self::Other => return None,
+            Self::Lemma => Key::HintLemma,
             Self::Abbreviation => Key::HintAbbreviation,
             Self::Structure => Key::HintStructure,
             Self::Class => Key::HintClass,
@@ -198,7 +211,7 @@ pub struct Brief {
 impl Brief {
     pub fn kind_label(&self) -> Key {
         match self.kind {
-            Kind::Theorem if self.is_root => Key::KindMain,
+            Kind::Theorem | Kind::Lemma if self.is_root => Key::KindMain,
             Kind::Instance if self.proved => Key::KindProvedInstance,
             kind => kind.label(),
         }
@@ -609,7 +622,9 @@ impl Store {
                     "SELECT d.id, d.display, d.name, d.kind, d.tag, d.external, d.is_root,
                             (SELECT count(*) FROM dep WHERE src_id = d.id),
                             m.dom_size, m.used_by, m.downstream_count, m.upstream_count,
-                            CASE WHEN d.external THEN d.doc END
+                            CASE WHEN d.external THEN d.doc END,
+                            CASE WHEN d.kind = 'theorem' AND NOT d.external
+                                 AND instr(d.source, 'lemma') THEN d.source END
                      FROM decl d LEFT JOIN metric m ON m.decl_id = d.id WHERE d.id = ?1",
                 )
                 .and_then(|mut s| s.query_row([id], read_brief).optional()),
@@ -1490,12 +1505,14 @@ fn read_brief(r: &Row<'_>) -> rusqlite::Result<Brief> {
     let kind: Option<String> = r.get(3)?;
     let kind = kind.unwrap_or_default();
     let tag: Option<String> = r.get(4)?;
+    let written = optional_text(r, 13)?;
+    let kind_of = Kind::new(&kind, tag.as_deref()).written(written.as_deref(), &display);
     Ok(Brief {
         id: r.get(0)?,
         label: display.clone(),
         display,
         module: None,
-        kind: Kind::new(&kind, tag.as_deref()),
+        kind: kind_of,
         proved: kind == "theorem",
         external: r.get::<_, Option<bool>>(5)?.unwrap_or(false),
         is_root: r.get::<_, Option<bool>>(6)?.unwrap_or(false),

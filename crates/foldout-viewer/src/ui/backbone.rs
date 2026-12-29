@@ -9,7 +9,7 @@ use super::ways::{Load, loading};
 use super::widgets::{RowStyle, decl_row, first_sentence};
 use crate::i18n::{Key, num, t, tf, tn};
 use crate::model::DeclId;
-use crate::store::{Backbone, Brief, Entry, Order, Part, Store};
+use crate::store::{Backbone, Brief, Entry, Kind, Order, Part, Store};
 
 const PARTS: [Part; 3] = [Part::All, Part::Links, Part::Bricks];
 const ORDERS: [Order; 3] = [Order::Own, Order::Serves, Order::Rests];
@@ -125,9 +125,13 @@ impl BackboneList {
                     let Some(brief) = store.brief(entry.id) else {
                         continue;
                     };
+                    let mut facts = facts(&brief, &choice);
+                    if brief.kind == Kind::Lemma {
+                        facts.insert(0, t(Key::KindLemma).to_owned());
+                    }
                     let style = RowStyle {
                         selected: selected == Some(entry.id),
-                        facts: facts(&brief, &choice),
+                        facts,
                         alike: entry.alike,
                         ..RowStyle::default()
                     };
