@@ -17,7 +17,7 @@
 | 26 | first Windows program, small proofs, then abc, statements put into words |
 | 27 | copy of a sheet, explanation of the signs, search for statements already in the libraries |
 | 28 | Beal and Riemann, blind tests, publication of the code, automatic build |
-| 29 | versions 0.1.0 and 0.2.0: map, proofs read step by step, search in the comments. Then a proof never seen before |
+| 29 | versions 0.1.0 and 0.2.0: map, proofs read step by step, search in the comments. Then two proofs never seen before |
 
 ## Who did what
 
@@ -49,15 +49,18 @@ The method that worked, twice:
 - **The "why" stays in the paper.** No agent found where the idea of the Riemann proof comes from.
 - **The next goal is missing.** A sentence tells what the author does, not what is left to prove after it.
 - **Words are not understanding.** A sheet can be clear, and the object still hard.
-- **The largest proofs were not tried whole.** 17 million lines for the original Riemann, 4.5 million for the resolution of singularities.
+- **The largest proofs were not tried whole.** 17 million lines for the original Riemann, 4.5 million for the resolution of singularities, tried up to 13 %.
 
-## The last trial: a proof never seen
+## The last trials: two proofs never seen
 
 Resolution of singularities: replace a shape that has points or crossings by a smooth one.
 
 - Sent by an anonymous person, [posted](https://www.math.ias.edu/~bhatt/resolutions/index.html) by Bhargav Bhatt and János Kollár on 6 December 2026.
-- Tried: the part in characteristic zero, a result that Hironaka proved in 1964. Not the part announced as new.
 - Source: [mirror by Chris Birkbeck](https://github.com/CBirkbeck/resolutionOfSingularities), commit `621033a`.
+
+### Known ground: characteristic zero
+
+A result that Hironaka proved in 1964.
 
 | | |
 |---|---|
@@ -76,7 +79,25 @@ Resolution of singularities: replace a shape that has points or crossings by a s
 - A blow-up is the operation that opens a singular point.
 - The method goes up by dimension, like a staircase: two of its rules lean on each other. This is written in the statements.
 - No paper was compared, no specialist asked. The third stage of the method above is missing here.
-- The file is not in the samples: no licence was found for this code.
+
+### Unknown ground: positive characteristic
+
+The part announced as new, over perfect fields.
+
+| | |
+|---|---|
+| Lean | 5,860 files, 589,401 lines |
+| Compilation | 2 h 11 min, 8.4 GB of memory |
+| Extraction, then import | 9 min 23 s and 9.9 GB, then 53 seconds |
+| Steps | 43,687 |
+| Links | 3.7 million |
+
+- At first, foldout did not open it: nothing on screen after 40 seconds. One query was at fault. It opens in about 10 seconds since.
+- **By eye, a third time.** The person looked for 30 seconds and said "drawers". The count agrees, and adds that the three largest stand side by side: 45 %, 27 % and 18 % of the proof. A [chest of drawers](research/map-reading.md#a-third-shape-the-chest-of-drawers).
+- The study stops at the shape. Without a specialist to check it, a reading of the content would not be reliable.
+- Lean accepts the proof. To our knowledge, no specialist has reviewed it whole.
+
+Neither file is in the samples: no licence was found for this code.
 
 ## Trust
 

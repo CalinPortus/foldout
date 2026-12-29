@@ -3,7 +3,7 @@
 Observations made on 2026-12-29:
 
 - main objects, on two proofs of [`openai/math`](https://github.com/openai/math): Beal and extended Riemann;
-- shape of the whole, on a third proof: [resolution of singularities](#the-shape-drawers-or-workbench), characteristic zero.
+- shape of the whole, on [resolution of singularities](#the-shape-drawers-or-workbench): characteristic zero, then [positive characteristic](#a-third-shape-the-chest-of-drawers).
 
 ## Short answer
 
@@ -12,7 +12,7 @@ Observations made on 2026-12-29:
 - These six objects and what rests on them make 43 % of the steps. With the whole proof that the price exists: 63 %.
 - The papers define most of these objects, often under another name.
 - The map also showed two parts that the papers read here do not describe.
-- Two proofs can have different shapes, and the shape shows on the map before any reading.
+- Proofs can have different shapes, and the shape shows on the map before any reading.
 
 ## What was done
 
@@ -119,6 +119,32 @@ The last two lean on each other, like the steps of a staircase:
 - This is written in the statements. The third rule, `divisorRed`, takes part in it too.
 - That the staircase explains why the same tools come back is a reading made by the agent, not a count.
 
+## A third shape: the chest of drawers
+
+Fourth proof: the same code, positive characteristic, over perfect fields. 43,687 steps. This part was announced as new in December 2026.
+
+Before opening it, reader and agent each made a bet: a workbench for the reader, many small drawers for the agent. The reader then looked at the map, before any count, for about 30 seconds:
+
+- "drawers";
+- it does not look like the workbench;
+- two landmarks: `localRefinementUpToDim_of_existsStableChart`, then a drawer down to `woundDatumDichotomy`.
+
+The count, made after:
+
+| Drawer | Steps of its own | Share of the proof |
+|---|---|---|
+| `strong_embedded_local_uniformization` | 19,767 | 45 % |
+| `localRefinementUpToDim` | 11,604 | 27 % |
+| `existsStableChartAdaptedToAxesInAllAmbients` | 7,656 | 18 % |
+
+- **Side by side.** In abc the large drawers are one inside the other. Here three stand next to each other, like a chest of drawers.
+- **Small pieces inside.** In the first drawer, one theorem holds 41 % of the proof. Its largest part holds 8 %.
+- **Not a workbench.** The 20 definitions that serve the most steps lie at depth 7, for a step at depth 12. They serve 11 % of the steps, against 29 % in characteristic zero.
+- **The landmarks hold.** The first is almost all of the second drawer: 11,603 steps. The second ends the path that always takes the largest part: 45 %, 41 %, 8 %, 7 %.
+- **The bets.** The workbench is wrong. The small drawers are half right: true inside, false at the top.
+
+The study stops at the shape. What these theorems say was not studied: without a specialist to check it, a reading would not be reliable.
+
 ## One idea in several places
 
 `Tensor.Layout`, `View` and `Cone.Env` are families of relations of the same form: two objects are the same, seen from a site or from a sector.
@@ -128,12 +154,13 @@ The last two lean on each other, like the steps of a staircase:
 
 ## Limits
 
-- One reader, three proofs. These are observations, not a blind test.
+- One reader, four proofs. These are observations, not a blind test.
 - For Beal and Riemann, the names were on screen, and the reader knew `Layout` and `Price` from the abc proof.
 - The definitions were compared. The papers were not read in full.
 - OpenAI lists four papers with the Beal proof. Three were searched.
-- Singularities: no paper was compared. Only the atlas and the statements were read.
-- "Drawers" and "workbench" are images, not classes with a limit.
+- Singularities, characteristic zero: no paper was compared. Only the atlas and the statements were read.
+- Singularities, positive characteristic: only the shape was looked at. The bets had put shapes in the reader's mind before the map.
+- "Drawers", "workbench" and "chest of drawers" are images, not classes with a limit.
 - The map shows what serves a lot. It does not show why, nor what is hard.
 - A second AI agent checked about 45 claims on Beal and Riemann against the code and the papers: 4 false and 6 too strong, corrected since. The part on singularities did not get this check.
 - No mathematician has reviewed this page.

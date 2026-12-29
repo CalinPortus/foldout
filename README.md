@@ -31,10 +31,10 @@ A step and its sheet: the author's comment, the explanation of the file, the sta
 |---|---|
 | [How it works](docs/architecture.md) | from the Lean proof to the sheet: compile, database, requests |
 | [Blind tests](docs/research/blind-tests.md) | what the sheets alone tell about abc, Beal and Riemann |
-| [Reading a proof from its map](docs/research/map-reading.md) | the main objects of Beal and Riemann, and the shape of a third proof, picked out by eye, then checked |
+| [Reading a proof from its map](docs/research/map-reading.md) | the main objects of Beal and Riemann, and the shape of two others, picked out by eye, then checked |
 | [Object sheets](docs/objects/README.md) | one definition of a proof in plain words, and how to write such a sheet |
 | [File formats](docs/format.md) | `graph.jsonl` and `atlas.db` |
-| [Four days to read giant proofs](docs/four-days.md) | how foldout was made, what works, what does not, and a last trial on a proof never seen |
+| [Four days to read giant proofs](docs/four-days.md) | how foldout was made, what works, what does not, and last trials on two proofs never seen |
 | [Changelog](CHANGELOG.md) | what each version brings |
 
 ## Problem
@@ -296,6 +296,7 @@ From the smallest proof to the largest:
 | abc, Alpöge, shorter edition | ~131 k | 7,848 | yes | yes |
 | Riemann, Alpöge, shorter edition | ~118 k | 6,748 | yes | yes |
 | resolution of singularities, anonymous: characteristic zero only | ~150 k | 8,475 | yes | no: no licence found |
+| resolution of singularities, anonymous: positive characteristic, over perfect fields | ~589 k | 43,687 | yes | no: no licence found |
 | resolution of singularities, anonymous: the whole | ~4.5 M | unknown | not tried | no |
 | Riemann, Alpöge, original | ~17 M | unknown | not tried | no |
 
