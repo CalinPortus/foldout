@@ -110,6 +110,22 @@ pub fn page(store: &Store, meta: &Meta, sheet: &Sheet, apart: bool, choice: &Cho
                 None => page.add(t(Key::StatementNone)),
             },
             Section::Body => page.lean(details.value.as_deref().unwrap_or_default()),
+            Section::Proof => {
+                let Some((proof, _)) = &sheet.proof else {
+                    continue;
+                };
+                let shown = match choice.full {
+                    true => proof.lines.len(),
+                    false => sheet::proof_lines(proof),
+                };
+                page.prose(&proof.lines[..shown]);
+                if shown < proof.lines.len() {
+                    page.add(t(Key::ProofCut));
+                }
+                for note in sheet::proof_notes(proof) {
+                    page.add(format!("*{note}*"));
+                }
+            }
             Section::Signs => page.signs(store, &signs),
             Section::File => {
                 let whole = details.file_doc.as_deref().unwrap_or_default();

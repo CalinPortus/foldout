@@ -226,6 +226,7 @@ WHERE b.external = 0 AND a.external = 0;
 | `crates/foldout-core/src/translate/` | readings |
 | `crates/foldout-core/src/write.rs` | writes the atlas |
 | `crates/foldout-viewer/src/store.rs` | every SQL request of the viewer |
+| `crates/foldout-viewer/src/tactics.rs` | the steps of a proof in sentences, from its source text |
 | `crates/foldout-viewer/src/sheet.rs` | content of a sheet, for the screen and for the copy |
 | `crates/foldout-viewer/src/ui/` | panels, graph, search |
 | `crates/foldout-cli/` | `foldout import`, `stats`, `show` |

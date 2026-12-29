@@ -192,7 +192,7 @@ impl Store {
 
     /// The first name and one of the others are declarations of the proof.
     fn names_statements(&self, id: DeclId, names: &[String]) -> bool {
-        let mentions = self.mentions(id, true);
+        let mentions = self.mentions(id, true, None);
         let known = |name: &String| mentions.sole(name).is_some_and(|m| !m.external);
         names.split_first().is_some_and(|(conclusion, hypotheses)| {
             known(conclusion) && hypotheses.iter().any(known)

@@ -375,8 +375,7 @@ pub fn small() -> Fixture {
         fr: (!fr.is_empty()).then(|| fr.into()),
         en: (!en.is_empty()).then(|| en.into()),
         source: Some(format!(
-            "/-- {name} -/\n{} {statement} := by\n  intro h\n  simp only [Nat.add_mod] at h\n  omega",
-            if kind == "def" { "def" } else { "theorem" }
+            "/-- {name} -/\n{statement} := by\n  intro h\n  simp only [Nat.add_mod] at h\n  omega"
         )),
         ..Decl::default()
     };

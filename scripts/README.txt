@@ -21,6 +21,10 @@ Find your way
       the signs of the language itself (→, ∀, ↦);
       a variable, such as x;
       the Lean source section.
+  - Proof, step by step: what the author does at each step, in words.
+    Fixed rules, no guess: a step that no rule knows stays in Lean.
+    It does not tell what is left to prove after each step.
+    A blue name opens its entry.
   - Explanation at the top of the file, below the comment: the text that comes with the proof.
     It is about the whole file. Lean does not check it.
     "Read it all" unfolds it.

@@ -242,6 +242,9 @@ What foldout puts into words today:
 | proof: why the claim holds | the text after `:= by` | no, shown as Lean code |
 
 - For a proof, a sheet also lists the steps it uses.
+- For a proof with its source text, a sheet tells each step of the author in one sentence: `obtain`, `use`, `rw`…
+- These sentences come from the text alone: they do not tell what is left to prove after a step.
+- A step that no rule knows stays in Lean.
 - When the file of a step starts with an explanation, the sheet shows it.
   - It is the text that comes with the proof, not written by foldout. Lean does not check it.
   - `foldout import --src` reads it.

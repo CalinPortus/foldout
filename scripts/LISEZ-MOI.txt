@@ -21,6 +21,10 @@ Se repérer
       les signes du langage lui-même (→, ∀, ↦) ;
       une variable, comme x ;
       la section Code source Lean.
+  - Démonstration, pas à pas : ce que fait l'auteur ou l'autrice à chaque pas, en français.
+    Des règles fixes, rien de deviné : un pas qu'aucune règle ne connaît reste en Lean.
+    Elle ne dit pas ce qui reste à prouver après chaque pas.
+    Un nom bleu ouvre sa fiche.
   - Explication en tête du fichier, sous le commentaire : le texte livré avec la preuve, en anglais.
     Il porte sur tout le fichier. Lean ne le vérifie pas.
     « Tout lire » le déplie.

@@ -35,6 +35,7 @@ struct Whole {
     statement: bool,
     value: bool,
     file: bool,
+    proof: bool,
     source: bool,
 }
 
@@ -188,6 +189,7 @@ impl DetailsPanel {
                 let mentions = Some((store, &details.printed_mentions));
                 lean_block(ui, value.trim_end(), &mut self.whole.value, mentions);
             }
+            Section::Proof => return proof(ui, store, sheet, &mut self.whole.proof),
             // Each sign has a tooltip.
             Section::Signs => {}
             Section::File => file(ui, details, &mut self.whole.file),
@@ -432,6 +434,32 @@ fn axiom_warnings(ui: &mut Ui, details: &Details) {
             });
         });
     }
+}
+
+/// Steps of the proof: the first ones, then all of them on demand.
+fn proof(ui: &mut Ui, store: &Store, sheet: &Sheet, whole: &mut bool) -> Option<DeclId> {
+    let (proof, mentions) = sheet.proof.as_ref()?;
+    let palette = colors(ui.visuals());
+    heading(ui, Section::Proof);
+    let shown = match *whole {
+        true => proof.lines.len(),
+        false => sheet::proof_lines(proof),
+    };
+    let lines = &proof.lines[..shown];
+    let clicked = widgets::linked_prose(ui, lines, Some((store, mentions)));
+    if sheet::proof_lines(proof) < proof.lines.len() {
+        let label = match *whole {
+            true => t(Key::ShowLess).to_owned(),
+            false => tn(Key::ProofMore, proof.lines.len() as u64),
+        };
+        if ui.link(label).clicked() {
+            *whole = !*whole;
+        }
+    }
+    for note in sheet::proof_notes(proof) {
+        ui.add(Label::new(small(note, palette).italics()).wrap());
+    }
+    clicked
 }
 
 /// Text at the top of the file: its title, or its start without one, then all of it on demand.

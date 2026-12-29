@@ -779,7 +779,12 @@ fn the_sheet_is_copied_with_the_chosen_sections() {
     assert!(first.starts_with(
         "# `exists_new_prime_factor`\n\n`Primes.exists_new_prime_factor`\n\n- Theorem\n- Module `Primes.Main`, line 28\n- Seen in the proof: Primes of the form 4k + 3\n\n"
     ), "{first}");
-    let usual = [Key::ReadingTitle, Key::TermsTitle, Key::StatementTitle];
+    let usual = [
+        Key::ReadingTitle,
+        Key::TermsTitle,
+        Key::StatementTitle,
+        Key::ProofTitle,
+    ];
     assert_eq!(titles(&first), names(&usual));
     assert!(first.contains(
         "Then there exists `p` such that:\n\n- `p ∉ s`\n- `IsThreeMod p`\n\n*Automatic reading"
@@ -799,7 +804,12 @@ fn the_sheet_is_copied_with_the_chosen_sections() {
     assert!(ui.shows(&hint), "a tick keeps the menu open");
     ui.click_text(t(Key::CopyNow));
     let second = ui.copied.pop().unwrap();
-    let chosen = [Key::TermsTitle, Key::StatementTitle, Key::UsesTitle];
+    let chosen = [
+        Key::TermsTitle,
+        Key::StatementTitle,
+        Key::ProofTitle,
+        Key::UsesTitle,
+    ];
     assert_eq!(titles(&second), names(&chosen));
 
     // The choice serves the next declaration, and the next file.
@@ -2472,6 +2482,40 @@ fn a_selection_brings_out_its_cluster() {
     ui.select("C.deep_step");
     ui.hover(pos2(2.0, 2.0));
     assert_eq!(pale(&ui), ["aside_step", "right_step", "shared_step"]);
+}
+
+/// The steps of a proof, in words. A name of the author hides the step of the same name.
+#[test]
+fn a_proof_is_read_step_by_step() {
+    let dir = Folder::new("proof");
+    let mut f = fixture::Fixture::new("Steps");
+    for name in ["main", "helper", "hidden"] {
+        f.add(fixture::Decl {
+            name: format!("S.{name}"),
+            kind: "theorem",
+            root: name == "main",
+            ..fixture::Decl::default()
+        });
+    }
+    f.link("S.main", &["S.helper", "S.hidden"]);
+    f.get("S.main").source = Some(
+        "theorem main : P := by\n  obtain ⟨hidden, h⟩ := id hidden\n  exact helper".to_owned(),
+    );
+    let file = dir.write("proof.db", &f);
+    let mut ui = Driver::new("en", Some(&file), false, LARGE);
+    ui.select("S.main");
+    assert!(ui.shows(t(Key::ProofTitle)) && ui.shows(t(Key::ProofNote)));
+    assert!(ui.shows("gives exactly what is to prove"));
+    let place = |ui: &Driver, word: &str| {
+        let line = ui.texts.iter().rev().find(|(text, _)| text.contains(word));
+        line.unwrap_or_else(|| panic!("{word}")).1.left_center()
+    };
+    // Start of the last line: `helper`.
+    let at = place(&ui, "gives exactly what is to prove") + vec2(18.0, 0.0);
+    ui.click(at);
+    assert!(ui.selected("S.helper"));
+    ui.select("S.helper");
+    assert!(!ui.shows(t(Key::ProofTitle)), "no text, no section");
 }
 
 /// Two main theorems: each one has its part. A library entry shown under another step too.

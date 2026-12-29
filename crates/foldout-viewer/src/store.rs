@@ -774,9 +774,9 @@ impl Store {
             details.file_doc = self.file_doc(&details.module);
         }
         details.readings = self.readings(id);
-        details.mentions = self.mentions(id, true);
+        details.mentions = self.mentions(id, true, None);
         details.printed_mentions = match details.brief.kind.is_type() {
-            true => self.mentions(id, false),
+            true => self.mentions(id, false, None),
             false => details.mentions.clone(),
         };
         Some(details)
@@ -888,7 +888,7 @@ impl Store {
         for term in &mut terms {
             term.readings = self.readings(term.id);
             term.value = self.untold_value(term.id);
-            term.mentions = self.mentions(term.id, true);
+            term.mentions = self.mentions(term.id, true, None);
         }
         Terms { list: terms, cut }
     }
@@ -971,10 +971,21 @@ impl Store {
         fields.collect()
     }
 
+    /// What the text of the proof of `id` can name.
+    pub fn proof_mentions(&self, id: DeclId, locals: &HashSet<String>) -> Mentions {
+        self.mentions(id, false, Some(locals))
+    }
+
     /// What the readings of `id` can name. The reading of a type is the one of its constructors,
     /// the reading of a theorem tells its statement alone.
     /// `constructors`: without them, what the printed text of `id` can name.
-    fn mentions(&self, id: DeclId, constructors: bool) -> Mentions {
+    /// `locals`: names given in the proof of `id`. With them, what this proof can name.
+    fn mentions(
+        &self,
+        id: DeclId,
+        constructors: bool,
+        locals: Option<&HashSet<String>>,
+    ) -> Mentions {
         let Some(brief) = self.brief(id) else {
             return Mentions::default();
         };
@@ -1014,7 +1025,7 @@ impl Store {
                          WHERE p.src_id = ?1 AND p.dst_id <> ?2 AND (p.in_statement OR NOT ?3)",
                     )
                     .and_then(|mut s| {
-                        s.query_map(params![at, id, brief.proved], |r| {
+                        s.query_map(params![at, id, brief.proved && locals.is_none()], |r| {
                             let flag = |i| -> rusqlite::Result<bool> {
                                 Ok(r.get::<_, Option<bool>>(i)?.unwrap_or(false))
                             };
@@ -1050,6 +1061,11 @@ impl Store {
             true => &brief.display,
             false => names::namespace(&brief.display),
         };
+        if let Some(locals) = locals {
+            // Text of the author: Lean does not tell what its signs stand for.
+            let variables = variables.into_keys().chain(locals.iter().cloned());
+            return Mentions::new(&own, false, inside, &used, variables.collect());
+        }
         let held = variables.iter().filter(|(_, held)| **held);
         let mut conditions: HashSet<String> = held.map(|(name, _)| name.clone()).collect();
         if !self.signed() {

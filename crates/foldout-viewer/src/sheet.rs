@@ -9,11 +9,14 @@ use crate::names;
 use crate::store::{
     Brief, Details, Kind, Link, Meta, Origin, Reading, Store, Term, Terms, best_reading,
 };
+use crate::tactics::{self, Proof};
 
 const STANDARD_AXIOMS: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
 const UNFINISHED: &str = "sorryAx";
 /// Lines of explanation shown at once. More would push the statement out of reach.
 const TERMS_LINES: usize = 14;
+/// Lines of a proof shown at once.
+pub const PROOF_LINES: usize = 24;
 
 /// Parts of a sheet that a reader can take or leave.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +30,8 @@ pub enum Section {
     Terms,
     Statement,
     Body,
+    /// Steps of the proof, from the text of the author.
+    Proof,
     /// In the copy only: the panel has tooltips.
     Signs,
     Axioms,
@@ -37,7 +42,7 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::About,
         Self::Twin,
         Self::Doc,
@@ -46,6 +51,7 @@ impl Section {
         Self::Terms,
         Self::Statement,
         Self::Body,
+        Self::Proof,
         Self::Signs,
         Self::Axioms,
         Self::Place,
@@ -63,6 +69,7 @@ impl Section {
             Self::Terms => Key::TermsTitle,
             Self::Statement => Key::StatementTitle,
             Self::Body => Key::BodyTitle,
+            Self::Proof => Key::ProofTitle,
             Self::Signs => Key::SignsTitle,
             Self::File => Key::FileTitle,
             Self::Axioms => Key::AxiomsTitle,
@@ -93,6 +100,8 @@ pub struct Sheet {
     pub terms: Terms,
     pub uses: Links,
     pub used_by: Links,
+    /// Reading of the proof, and what it can name.
+    pub proof: Option<(Proof, Mentions)>,
     /// The Lean texts hold a sign that can be explained.
     signed: bool,
 }
@@ -105,7 +114,16 @@ impl Sheet {
             uses: Links::new(store, store.uses(id)),
             used_by: Links::new(store, store.used_by(id)),
             signed: false,
+            proof: None,
         };
+        let theorem = sheet.details.brief.kind == Kind::Theorem;
+        let source = sheet.details.source.as_deref().filter(|_| theorem);
+        let display = &sheet.details.brief.display;
+        let source = source.filter(|source| tactics::is_about(source, display));
+        sheet.proof = source.and_then(tactics::read).map(|proof| {
+            let mentions = store.proof_mentions(id, &proof.locals);
+            (proof, mentions)
+        });
         sheet.signed = !sheet.signs(usize::MAX).is_empty();
         Some(sheet)
     }
@@ -157,6 +175,7 @@ impl Sheet {
             (Section::Terms, !self.terms.list.is_empty()),
             (Section::Statement, true),
             (Section::Body, details.value.is_some()),
+            (Section::Proof, self.proof.is_some()),
             (Section::Signs, self.signed),
             (Section::Doc, doc && presented),
             (Section::File, details.file_doc.is_some() && presented),
@@ -271,6 +290,20 @@ pub fn lines_of(reading: &Reading) -> Vec<Line> {
         }
     }
     lines
+}
+
+/// Lines of a proof shown at once. A cut that hides little is not worth a click.
+pub fn proof_lines(proof: &Proof) -> usize {
+    match proof.lines.len() {
+        all if all <= PROOF_LINES + 6 => all,
+        _ => PROOF_LINES,
+    }
+}
+
+pub fn proof_notes(proof: &Proof) -> Vec<String> {
+    let unread = (proof.unread > 0).then(|| tn(Key::ProofUnread, proof.unread as u64));
+    let note = t(Key::ProofNote).to_owned();
+    unread.into_iter().chain([note]).collect()
 }
 
 /// Lean fragments of a reading.

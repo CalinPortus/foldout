@@ -14,4 +14,5 @@ pub mod settings;
 pub mod sheet;
 pub mod signs;
 pub mod store;
+pub mod tactics;
 pub mod ui;

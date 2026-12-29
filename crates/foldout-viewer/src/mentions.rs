@@ -281,7 +281,7 @@ fn keep_if_same(known: &mut Option<Mention>, mention: Mention) {
 
 /// Variables that a text declares. They hide a declaration of the same name: Lean then prints the
 /// declaration in another way. The end of their scope is not looked for.
-fn bound_in(lean: &str) -> HashSet<&str> {
+pub fn bound_in(lean: &str) -> HashSet<&str> {
     const WORDS: [&str; 4] = ["fun", "let", "have", "λ"];
     const SIGNS: &str = "∀∃∑∏∫∮⋃⋂⨆⨅⨁⨂ΣΠ";
     let mut out = HashSet::new();

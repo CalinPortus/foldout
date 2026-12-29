@@ -160,13 +160,19 @@ fn each_declaration_has_its_sections_in_order() {
     use Key::*;
     let root = "Primes.infinite_primes_three_mod_four";
     let end = [AxiomsTitle, PlaceTitle, UsesTitle, SourceTitle];
-    let start = [AboutTitle, ReadingTitle, StatementTitle, DocTitle];
+    let start = [
+        AboutTitle,
+        ReadingTitle,
+        StatementTitle,
+        ProofTitle,
+        DocTitle,
+    ];
     assert_eq!(titles(&told, root), names(&[&start[..], &end].concat()));
-    let start = [DocTitle, ReadingTitle, StatementTitle];
+    let start = [DocTitle, ReadingTitle, StatementTitle, ProofTitle];
     let small = fixture::small();
     assert_eq!(titles(&small, root), names(&[&start[..], &end].concat()));
     let end = [PlaceTitle, UsesTitle, UsedByTitle, SourceTitle];
-    let start = [TwinTitle, ReadingTitle, StatementTitle];
+    let start = [TwinTitle, ReadingTitle, StatementTitle, ProofTitle];
     let twin = titles(&small, "Primes.exists_prime_factor");
     assert_eq!(twin, names(&[&start[..], &end].concat()));
     let start = [ReadingTitle, StatementTitle, BodyTitle];
@@ -174,6 +180,25 @@ fn each_declaration_has_its_sections_in_order() {
     assert_eq!(body, names(&[&start[..], &end].concat()));
     let library = [ReadingTitle, StatementTitle, UsedByTitle];
     assert_eq!(titles(&small, "Nat.Prime"), names(&library));
+}
+
+/// The short copy stops where the panel stops, and says so.
+#[test]
+fn a_long_proof_is_cut_in_the_short_copy() {
+    let name = "Primes.exists_prime_factor";
+    let mut f = fixture::small();
+    let steps: String = (0..60).map(|n| format!("  exact step{n}\n")).collect();
+    f.get(name).source = Some(format!(
+        "theorem exists_prime_factor : P := by\n{steps}  mystery"
+    ));
+    let short = copy(&f, name, all(false));
+    assert!(short.contains("- `step23` gives exactly"), "{short}");
+    assert!(!short.contains("`step24` gives"));
+    assert!(short.contains(t(Key::ProofCut)));
+    let full = copy(&f, name, all(true));
+    assert!(full.contains("`step59` gives exactly") && !full.contains(t(Key::ProofCut)));
+    assert!(full.contains("1 step is left in Lean"));
+    assert!(full.contains(t(Key::ProofNote)));
 }
 
 /// The text is about the file: the copy says so, and says when it is cut.
