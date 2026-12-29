@@ -25,6 +25,7 @@ A step and its sheet: the author's comment, the explanation of the file, the sta
 | [Blind tests](docs/research/blind-tests.md) | what the sheets alone tell about abc, Beal and Riemann |
 | [Object sheets](docs/objects/README.md) | one definition of a proof in plain words, and how to write such a sheet |
 | [File formats](docs/format.md) | `graph.jsonl` and `atlas.db` |
+| [Changelog](CHANGELOG.md) | what each version brings |
 
 ## Problem
 
@@ -127,6 +128,7 @@ Built by GitHub:
 | the same, started by hand from the Actions page | on demand | the zip, kept with the run |
 
 - A draft release is not public: read it, then publish it by hand.
+- Its text is the section of the version in [CHANGELOG.md](CHANGELOG.md), then `scripts/release-notes.md`. Without that section, the build stops.
 - The Lean proofs are not compiled again: their graphs are in `samples/`.
 
 ## From a Lean proof to the viewer

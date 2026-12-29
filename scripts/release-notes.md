@@ -1,4 +1,6 @@
-For Windows 64-bit. Proof of concept.
+## Install
+
+For Windows 64-bit.
 
 1. Unzip the whole folder.
 2. Double-click `foldout-viewer.exe`.

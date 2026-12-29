@@ -36,6 +36,7 @@ jobs:
             exit 1
           fi
           echo "NAME=foldout-$version-windows-x64" >>"$GITHUB_ENV"
+          scripts/notes.sh "$version" >"$RUNNER_TEMP/notes.md"
       - name: Install Rust and the Windows tools
         run: |
           sudo apt-get update
@@ -69,4 +70,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "$NAME.zip" "$NAME.zip.sha256" \
             --verify-tag --draft --prerelease \
-            --title "foldout ${GITHUB_REF_NAME#v}" --notes-file scripts/release-notes.md
+            --title "foldout ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

@@ -1,0 +1,38 @@
+# Changelog
+
+- One section per version, the latest first.
+- The section of a version becomes the text of its GitHub release.
+- Write a line here with each change that a person using foldout can see.
+
+## 0.1.0
+
+First public version, proof of concept.
+
+### Read a proof
+
+- Open a proof step by step, from its main theorem, or unfold it all at once.
+- Backbone tab: the theorems alone, the largest parts first, with filters.
+- Sheet of a step: statement put into words, Lean statement, comment of the author, source text.
+- Explanation at the top of each file, when the author wrote one.
+- Tooltips on the signs and the names, taken from the comments of the libraries.
+- Mathlib steps told apart from the steps of the proof.
+- Search by name.
+
+### Take it elsewhere
+
+- Copy entry: one step as Markdown, with a choice of sections and detail.
+- Export object: a definition, its rules, its theorems and where it is used, in one Markdown file.
+
+### Samples
+
+- Nine proofs, among them abc, Beal and Riemann.
+
+### Make your own
+
+- `foldout-extract` and `foldout import`: from a compiled Lean proof to a file the viewer opens.
+
+### Known limits
+
+- The wording of a statement follows fixed rules: the Lean statement is the reference.
+- The steps inside a proof are not put into words: only its Lean text is shown.
+- The viewer is built for Windows 64-bit only.
